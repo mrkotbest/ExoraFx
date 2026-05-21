@@ -121,6 +121,39 @@ public class ConversionHistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public void Backfill_AssignsEntryNoToLegacyRows()
+    {
+        using (var conn = _factory.Open())
+        {
+            using var drop = conn.CreateCommand();
+            drop.CommandText = "DROP INDEX IF EXISTS ux_history_user_entry_no";
+            drop.ExecuteNonQuery();
+
+            using var seed = conn.CreateCommand();
+            seed.CommandText =
+                """
+                INSERT INTO conversion_history (entry_no, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc)
+                VALUES (0, 1, '@a', 'user', 'EUR', 'UAH', 100, 4000, 'monobank', 7.7, 300, NULL, '2026-05-01T10:00:00.0000000Z'),
+                       (0, 1, '@a', 'user', 'USD', 'UAH',  50, 2000, 'monobank', 7.7, 150, NULL, '2026-05-02T10:00:00.0000000Z'),
+                       (0, 2, '@b', 'user', 'PLN', 'UAH', 500, 5000, 'monobank', 7.7, 385, NULL, '2026-05-01T10:00:00.0000000Z')
+                """;
+            seed.ExecuteNonQuery();
+        }
+
+        new SchemaInitializer(_factory, NullLogger<SchemaInitializer>.Instance).Initialize();
+
+        var store = CreateStore();
+        var u1Page = store.GetPage(1L, 0, 10);
+        var u2Page = store.GetPage(2L, 0, 10);
+
+        Assert.Equal(2, u1Page.Count);
+        Assert.Contains(u1Page, e => e.EntryNo == 1);
+        Assert.Contains(u1Page, e => e.EntryNo == 2);
+        Assert.Single(u2Page);
+        Assert.Equal(1L, u2Page[0].EntryNo);
+    }
+
+    [Fact]
     public void GetStats_AggregatesAllEntries()
     {
         var store = CreateStore();
@@ -187,8 +220,8 @@ public class ConversionHistoryStoreTests : IDisposable
         var store = CreateStore();
         var no = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
 
-        Assert.NotNull(store.GetById(1L, no));
-        Assert.Null(store.GetById(2L, no));
+        Assert.NotNull(store.GetByEntryNo(1L, no));
+        Assert.Null(store.GetByEntryNo(2L, no));
     }
 
     [Fact]

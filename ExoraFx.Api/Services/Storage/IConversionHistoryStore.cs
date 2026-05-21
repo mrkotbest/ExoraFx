@@ -10,9 +10,9 @@ public interface IConversionHistoryStore
 
     int Count(long userId);
 
-    bool Delete(long userId, long entryId);
+    bool Delete(long userId, long entryNo);
 
-    HistoryEntry? GetById(long userId, long entryId);
+    HistoryEntry? GetByEntryNo(long userId, long entryNo);
 
     HistoryStats GetStats(long userId, DateTime? sinceUtc = null, DateTime? untilUtc = null);
 

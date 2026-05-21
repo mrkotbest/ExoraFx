@@ -45,6 +45,9 @@ public sealed class SchemaInitializer(IDbConnectionFactory factory, ILogger<Sche
     private const string CreateHistoryIndex =
         "CREATE INDEX IF NOT EXISTS ix_history_user_time ON conversion_history(user_id, created_at_utc DESC)";
 
+    private const string CreateHistoryEntryNoUniqueIndex =
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_history_user_entry_no ON conversion_history(user_id, entry_no)";
+
     public void Initialize()
     {
         using var connection = factory.Open();
@@ -67,6 +70,7 @@ public sealed class SchemaInitializer(IDbConnectionFactory factory, ILogger<Sche
         EnsureColumn(connection, "conversion_history", "entry_no", "INTEGER NOT NULL DEFAULT 0");
 
         BackfillEntryNumbers(connection);
+        Execute(connection, CreateHistoryEntryNoUniqueIndex);
 
         VerifyTableExists(connection, "user_settings");
         VerifyTableExists(connection, "conversion_history");

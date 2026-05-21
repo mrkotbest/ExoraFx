@@ -91,7 +91,7 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         return command.ExecuteNonQuery() > 0;
     }
 
-    public HistoryEntry? GetById(long userId, long entryNo)
+    public HistoryEntry? GetByEntryNo(long userId, long entryNo)
     {
         using var connection = factory.Open();
         using var command = connection.CreateCommand();
