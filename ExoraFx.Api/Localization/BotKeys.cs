@@ -116,9 +116,6 @@ public static class BotKeys
     public const string HistoryStatsHeader = "history.stats_header";
     public const string HistoryStatsCounts = "history.stats_counts";
     public const string HistoryStatsPeriod = "history.stats_period";
-    public const string HistoryStatsVolumeTitle = "history.stats_volume_title";
-    public const string HistoryStatsVolumeRow = "history.stats_volume_row";
-    public const string HistoryStatsUahTitle = "history.stats_uah_title";
     public const string HistoryStatsProfitDone = "history.stats_profit_done";
     public const string HistoryStatsProfitDraft = "history.stats_profit_draft";
     public const string HistoryStatsProfitTotal = "history.stats_profit_total";

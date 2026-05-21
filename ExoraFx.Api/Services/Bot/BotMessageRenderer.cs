@@ -212,24 +212,7 @@ public sealed class BotMessageRenderer(
                 last.ToLocalTime().ToString("dd.MM", CultureInfo.InvariantCulture)));
         }
 
-        if (stats.ReceivedByCurrency.Count > 0)
-        {
-            lines.Add("");
-            lines.Add(localizer.Get(BotKeys.HistoryStatsVolumeTitle, lang));
-            foreach (var (cur, amount) in stats.ReceivedByCurrency.OrderByDescending(kv => kv.Value))
-            {
-                lines.Add(localizer.Get(
-                    BotKeys.HistoryStatsVolumeRow, lang,
-                    CurrencyHelper.Flag(cur),
-                    cur.ToUpperInvariant(),
-                    CurrencyHelper.FormatAmount(amount, 2),
-                    CurrencyHelper.Symbol(cur)));
-            }
-        }
-
         lines.Add("");
-        lines.Add(localizer.Get(BotKeys.HistoryStatsUahTitle, lang, CurrencyHelper.FormatAmount(stats.PaidUah, 2)));
-
         lines.Add(localizer.Get(
             BotKeys.HistoryStatsProfitDone, lang,
             CurrencyHelper.FormatAmount(stats.ProfitUahDone, 2),

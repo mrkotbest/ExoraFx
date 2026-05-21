@@ -266,35 +266,20 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
             uk: "📅 Період: {0} — {1}",
             en: "📅 Period: {0} — {1}"),
 
-        [BotKeys.HistoryStatsVolumeTitle] = Trio(
-            ru: "*Объём по валютам*",
-            uk: "*Обсяг за валютами*",
-            en: "*Volume by currency*"),
-
-        [BotKeys.HistoryStatsVolumeRow] = Trio(
-            ru: "{0} {1}: *{2}* {3}",
-            uk: "{0} {1}: *{2}* {3}",
-            en: "{0} {1}: *{2}* {3}"),
-
-        [BotKeys.HistoryStatsUahTitle] = Trio(
-            ru: "💰 Оборот UAH: *{0} ₴*",
-            uk: "💰 Оборот UAH: *{0} ₴*",
-            en: "💰 UAH turnover: *{0} ₴*"),
-
         [BotKeys.HistoryStatsProfitDone] = Trio(
-            ru: "🟢 Прибыль (отмеченные): *{0} ₴*{1}",
-            uk: "🟢 Прибуток (позначені): *{0} ₴*{1}",
-            en: "🟢 Profit (marked): *{0} ₴*{1}"),
+            ru: "🟢 Прибыль: *{0} ₴*{1}",
+            uk: "🟢 Прибуток: *{0} ₴*{1}",
+            en: "🟢 Profit: *{0} ₴*{1}"),
 
         [BotKeys.HistoryStatsProfitDraft] = Trio(
-            ru: "⏳ Прибыль (черновики): *{0} ₴*{1}",
-            uk: "⏳ Прибуток (чернетки): *{0} ₴*{1}",
-            en: "⏳ Profit (drafts): *{0} ₴*{1}"),
+            ru: "⏳ Прибыль: *{0} ₴*{1}",
+            uk: "⏳ Прибуток: *{0} ₴*{1}",
+            en: "⏳ Profit: *{0} ₴*{1}"),
 
         [BotKeys.HistoryStatsProfitTotal] = Trio(
-            ru: "Σ Прибыль (всего): *{0} ₴*{1}",
-            uk: "Σ Прибуток (всього): *{0} ₴*{1}",
-            en: "Σ Profit (total): *{0} ₴*{1}"),
+            ru: "Σ Прибыль: *{0} ₴*{1}",
+            uk: "Σ Прибуток: *{0} ₴*{1}",
+            en: "Σ Profit: *{0} ₴*{1}"),
 
         [BotKeys.HistoryStatsAvgMargin] = Trio(
             ru: "📐 Средняя маржа: *{0}%*",
