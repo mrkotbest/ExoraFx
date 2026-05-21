@@ -149,7 +149,7 @@ public class ConversionHistoryStoreTests : IDisposable
     }
 
     [Fact]
-    public void GetStats_Toggle_AddsEntryToStats()
+    public void GetStats_Toggle_AddsAndRemovesEntryFromStats()
     {
         var store = CreateStore();
         var id = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, profitEur: 7.5m));
@@ -160,13 +160,20 @@ public class ConversionHistoryStoreTests : IDisposable
         Assert.Empty(before.SoldByCurrency);
 
         store.ToggleState(1L, id);
-        var after = store.GetStats(1L);
+        var afterDone = store.GetStats(1L);
 
-        Assert.Equal(1, after.TotalCount);
-        Assert.Equal(300m, after.ProfitUah);
-        Assert.Equal(7.5m, after.ProfitEur);
-        Assert.Equal(100m, after.SoldByCurrency["eur"].Foreign);
-        Assert.Equal(4000m, after.SoldByCurrency["eur"].Uah);
+        Assert.Equal(1, afterDone.TotalCount);
+        Assert.Equal(300m, afterDone.ProfitUah);
+        Assert.Equal(7.5m, afterDone.ProfitEur);
+        Assert.Equal(100m, afterDone.SoldByCurrency["eur"].Foreign);
+        Assert.Equal(4000m, afterDone.SoldByCurrency["eur"].Uah);
+
+        store.ToggleState(1L, id);
+        var afterDraftAgain = store.GetStats(1L);
+
+        Assert.Equal(0, afterDraftAgain.TotalCount);
+        Assert.Equal(0m, afterDraftAgain.ProfitUah);
+        Assert.Empty(afterDraftAgain.SoldByCurrency);
     }
 
     [Fact]
