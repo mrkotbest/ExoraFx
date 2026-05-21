@@ -570,7 +570,7 @@ public sealed class TelegramBotService(
             await TryEditMessage(msg.Chat.Id, msg.MessageId, trimmed + undoneNotice, keyboard: null, ct);
             botLog.LogOut(msg.Chat.Id, trimmed + undoneNotice);
         }
-        await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbCommitted, lang), cancellationToken: ct);
+        await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbUndone, lang), cancellationToken: ct);
     }
 
     private async Task HistoryEntryDeleteCallback(CallbackQuery cq, long userId, string? lang, CallbackData.HistoryEntryDelete hed, CancellationToken ct)
@@ -578,7 +578,7 @@ public sealed class TelegramBotService(
         var removed = history.Delete(userId, hed.EntryId);
         if (!removed)
         {
-            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbAlreadyUndone, lang), cancellationToken: ct);
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbEntryGone, lang), cancellationToken: ct);
             return;
         }
 
@@ -588,7 +588,7 @@ public sealed class TelegramBotService(
 
     private string StripCommittedNotice(string text, string? lang)
     {
-        var noticeProbe = localizer.Get(BotKeys.ConvertCommittedNotice, lang, 0);
+        var noticeProbe = MarkdownHelper.Strip(localizer.Get(BotKeys.ConvertCommittedNotice, lang, 0));
         var prefixLen = noticeProbe.IndexOf('#');
         if (prefixLen <= 0)
             return text;

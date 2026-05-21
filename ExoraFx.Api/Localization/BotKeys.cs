@@ -136,7 +136,9 @@ public static class BotKeys
     public const string CbCommitFailed = "cb.commit_failed";
     public const string CbHistoryOff = "cb.history_off";
     public const string CbAlreadyUndone = "cb.already_undone";
+    public const string CbUndone = "cb.undone";
     public const string CbEntryDeleted = "cb.entry_deleted";
+    public const string CbEntryGone = "cb.entry_gone";
     public const string ConvertCommittedNotice = "convert.committed_notice";
     public const string ConvertUndoneNotice = "convert.undone_notice";
 
