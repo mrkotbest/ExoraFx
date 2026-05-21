@@ -262,7 +262,7 @@ public sealed class TelegramBotService(
                 ? $"{CurrencyHelper.FormatAmount(e.ProfitUah, 2)} ₴ / {CurrencyHelper.FormatAmount(eur, 2)} €"
                 : $"{CurrencyHelper.FormatAmount(e.ProfitUah, 2)} ₴";
             return
-                $"*#{e.Id}* `{e.CreatedAtUtc.ToLocalTime():HH:mm}` " +
+                $"*#{e.EntryNo}* `{e.CreatedAtUtc.ToLocalTime():HH:mm}` " +
                 $"{CurrencyHelper.FormatAmount(e.FromAmount, 2)} {e.FromCurrency} → " +
                 $"{CurrencyHelper.FormatAmount(e.ToAmount, 2)} {e.ToCurrency}\n" +
                 $"_{e.Bank}, {CurrencyHelper.FormatAmount(e.MarginPercent, 2)}%, +{profitTail}_";
@@ -530,10 +530,10 @@ public sealed class TelegramBotService(
             return;
         }
 
-        long entryId;
+        long entryNo;
         try
         {
-            entryId = history.Append(userId, GetUserName(cq.From), GetRole(userId), result);
+            entryNo = history.Append(userId, GetUserName(cq.From), GetRole(userId), result);
         }
         catch (Exception ex)
         {
@@ -544,10 +544,10 @@ public sealed class TelegramBotService(
         }
 
         var baseText = renderer.FormatConvert(result, marginOverridden: false, lang, defaults.ShowBestHint(userId));
-        var notice = localizer.Get(BotKeys.ConvertCommittedNotice, lang, entryId);
+        var notice = localizer.Get(BotKeys.ConvertCommittedNotice, lang, entryNo);
         var undoKb = new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData(
             localizer.Get(BotKeys.KbConvertUndo, lang),
-            $"cmu|{entryId}"));
+            $"cmu|{entryNo}"));
         await TryEditMessage(msg.Chat.Id, msg.MessageId, baseText + notice, undoKb, ct);
         botLog.LogOut(msg.Chat.Id, baseText + notice);
         await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbCommitted, lang), cancellationToken: ct);
@@ -555,7 +555,7 @@ public sealed class TelegramBotService(
 
     private async Task ConvertUndoCallback(CallbackQuery cq, long userId, string? lang, CallbackData.ConvertUndo cmu, CancellationToken ct)
     {
-        var removed = history.Delete(userId, cmu.EntryId);
+        var removed = history.Delete(userId, cmu.EntryNo);
         if (!removed)
         {
             await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbAlreadyUndone, lang), cancellationToken: ct);
@@ -565,7 +565,7 @@ public sealed class TelegramBotService(
         if (cq.Message is { } msg)
         {
             var existing = msg.Text ?? string.Empty;
-            var undoneNotice = localizer.Get(BotKeys.ConvertUndoneNotice, lang, cmu.EntryId);
+            var undoneNotice = localizer.Get(BotKeys.ConvertUndoneNotice, lang, cmu.EntryNo);
             var trimmed = StripCommittedNotice(existing, lang);
             await TryEditMessage(msg.Chat.Id, msg.MessageId, trimmed + undoneNotice, keyboard: null, ct);
             botLog.LogOut(msg.Chat.Id, trimmed + undoneNotice);
@@ -575,7 +575,7 @@ public sealed class TelegramBotService(
 
     private async Task HistoryEntryDeleteCallback(CallbackQuery cq, long userId, string? lang, CallbackData.HistoryEntryDelete hed, CancellationToken ct)
     {
-        var removed = history.Delete(userId, hed.EntryId);
+        var removed = history.Delete(userId, hed.EntryNo);
         if (!removed)
         {
             await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbEntryGone, lang), cancellationToken: ct);

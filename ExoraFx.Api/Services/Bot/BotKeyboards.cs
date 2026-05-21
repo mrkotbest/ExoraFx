@@ -109,8 +109,8 @@ public sealed class BotKeyboards(IBotLocalizer localizer, ILanguageValidator lan
             {
                 var e = entries[i];
                 deleteRow[i] = InlineKeyboardButton.WithCallbackData(
-                    localizer.Get(BotKeys.KbHistoryDelete, lang, e.Id),
-                    $"hed|{e.Id}|{offset}");
+                    localizer.Get(BotKeys.KbHistoryDelete, lang, e.EntryNo),
+                    $"hed|{e.EntryNo}|{offset}");
             }
             rows.Add(deleteRow);
         }
@@ -312,8 +312,8 @@ public abstract record CallbackData
     public sealed record HistoryToggle(bool Enabled) : CallbackData;
     public sealed record BestHintToggle(bool Enabled) : CallbackData;
     public sealed record HistoryStatsOpen(string Period) : CallbackData;
-    public sealed record ConvertUndo(long EntryId) : CallbackData;
-    public sealed record HistoryEntryDelete(long EntryId, int PageOffset) : CallbackData;
+    public sealed record ConvertUndo(long EntryNo) : CallbackData;
+    public sealed record HistoryEntryDelete(long EntryNo, int PageOffset) : CallbackData;
     public sealed record Unknown(string Raw) : CallbackData;
 
     public static CallbackData Parse(string raw)
@@ -351,12 +351,12 @@ public abstract record CallbackData
             ["cmt", [var dir], var foreign, var amount, var bank, var margin]
                 when TryDecimal(amount, out var a) && TryDecimal(margin, out var m)
                 => new ConvertCommit(dir, foreign, a, bank, m),
-            ["cmu", var eid] when long.TryParse(eid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryId)
-                => new ConvertUndo(entryId),
-            ["hed", var eid, var off]
-                when long.TryParse(eid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryId)
+            ["cmu", var eno] when long.TryParse(eno, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryNo)
+                => new ConvertUndo(entryNo),
+            ["hed", var eno, var off]
+                when long.TryParse(eno, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryNo)
                     && int.TryParse(off, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pageOff)
-                => new HistoryEntryDelete(entryId, pageOff),
+                => new HistoryEntryDelete(entryNo, pageOff),
             _ => new Unknown(raw),
         };
     }

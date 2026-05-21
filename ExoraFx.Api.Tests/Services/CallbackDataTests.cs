@@ -228,10 +228,10 @@ public class CallbackDataTests
     }
 
     [Fact]
-    public void Parse_ConvertUndo_ExtractsEntryId()
+    public void Parse_ConvertUndo_ExtractsEntryNo()
     {
         var parsed = Assert.IsType<CallbackData.ConvertUndo>(CallbackData.Parse("cmu|42"));
-        Assert.Equal(42L, parsed.EntryId);
+        Assert.Equal(42L, parsed.EntryNo);
     }
 
     [Fact]
@@ -239,10 +239,10 @@ public class CallbackDataTests
         Assert.IsType<CallbackData.Unknown>(CallbackData.Parse("cmu|abc"));
 
     [Fact]
-    public void Parse_HistoryEntryDelete_ExtractsIdAndOffset()
+    public void Parse_HistoryEntryDelete_ExtractsEntryNoAndOffset()
     {
         var parsed = Assert.IsType<CallbackData.HistoryEntryDelete>(CallbackData.Parse("hed|17|10"));
-        Assert.Equal(17L, parsed.EntryId);
+        Assert.Equal(17L, parsed.EntryNo);
         Assert.Equal(10, parsed.PageOffset);
     }
 

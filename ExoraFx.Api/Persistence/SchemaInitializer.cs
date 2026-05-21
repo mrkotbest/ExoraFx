@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.Sqlite;
+using System.Globalization;
 
 namespace ExoraFx.Api.Persistence;
 
@@ -25,6 +26,7 @@ public sealed class SchemaInitializer(IDbConnectionFactory factory, ILogger<Sche
         """
         CREATE TABLE IF NOT EXISTS conversion_history (
             id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            entry_no         INTEGER NOT NULL DEFAULT 0,
             user_id          INTEGER NOT NULL,
             user_name        TEXT    NULL,
             user_role        TEXT    NULL,
@@ -62,6 +64,9 @@ public sealed class SchemaInitializer(IDbConnectionFactory factory, ILogger<Sche
         EnsureColumn(connection, "conversion_history", "user_name", "TEXT NULL");
         EnsureColumn(connection, "conversion_history", "user_role", "TEXT NULL");
         EnsureColumn(connection, "conversion_history", "profit_eur", "REAL NULL");
+        EnsureColumn(connection, "conversion_history", "entry_no", "INTEGER NOT NULL DEFAULT 0");
+
+        BackfillEntryNumbers(connection);
 
         VerifyTableExists(connection, "user_settings");
         VerifyTableExists(connection, "conversion_history");
@@ -92,6 +97,29 @@ public sealed class SchemaInitializer(IDbConnectionFactory factory, ILogger<Sche
         using var alter = connection.CreateCommand();
         alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition}";
         alter.ExecuteNonQuery();
+    }
+
+    private void BackfillEntryNumbers(SqliteConnection connection)
+    {
+        using var probe = connection.CreateCommand();
+        probe.CommandText = "SELECT EXISTS(SELECT 1 FROM conversion_history WHERE entry_no = 0)";
+        if (Convert.ToInt32(probe.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+            return;
+
+        using var update = connection.CreateCommand();
+        update.CommandText =
+            """
+            WITH ordered AS (
+                SELECT id, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY id ASC) AS rn
+                FROM conversion_history
+            )
+            UPDATE conversion_history
+            SET entry_no = (SELECT rn FROM ordered WHERE ordered.id = conversion_history.id)
+            WHERE entry_no = 0
+            """;
+        var n = update.ExecuteNonQuery();
+        if (n > 0)
+            logger.LogInformation("Schema migration: assigned entry_no to {Count} legacy rows", n);
     }
 
     private static void VerifyTableExists(SqliteConnection connection, string table)

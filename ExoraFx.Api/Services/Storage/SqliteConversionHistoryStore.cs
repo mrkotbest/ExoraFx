@@ -11,16 +11,25 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
     public long Append(long userId, string? userName, string userRole, ConvertResult result)
     {
         using var connection = factory.Open();
+
+        long nextNo;
+        using (var nextCmd = connection.CreateCommand())
+        {
+            nextCmd.CommandText = "SELECT COALESCE(MAX(entry_no), 0) + 1 FROM conversion_history WHERE user_id = $uid";
+            nextCmd.Parameters.AddWithValue("$uid", userId);
+            nextNo = Convert.ToInt64(nextCmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
+
         using var command = connection.CreateCommand();
         command.CommandText =
             """
             INSERT INTO conversion_history
-                (user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc)
+                (user_id, entry_no, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc)
             VALUES
-                ($id, $name, $role, $from, $to, $fromA, $toA, $bank, $margin, $profitUah, $profitEur, $created);
-            SELECT last_insert_rowid();
+                ($id, $no, $name, $role, $from, $to, $fromA, $toA, $bank, $margin, $profitUah, $profitEur, $created)
             """;
         command.Parameters.AddWithValue("$id", userId);
+        command.Parameters.AddWithValue("$no", nextNo);
         command.Parameters.AddWithValue("$name", (object?)userName ?? DBNull.Value);
         command.Parameters.AddWithValue("$role", userRole);
         command.Parameters.AddWithValue("$from", result.From);
@@ -32,7 +41,8 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         command.Parameters.AddWithValue("$profitUah", (double)result.ProfitUah);
         command.Parameters.AddWithValue("$profitEur", result.ProfitEur is { } eur ? (double)eur : (object)DBNull.Value);
         command.Parameters.AddWithValue("$created", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
-        return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+        command.ExecuteNonQuery();
+        return nextNo;
     }
 
     public IReadOnlyList<HistoryEntry> GetPage(long userId, int offset, int take)
@@ -44,7 +54,7 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            SELECT id, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc
+            SELECT id, entry_no, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc
             FROM conversion_history
             WHERE user_id = $id
             ORDER BY id DESC
@@ -71,26 +81,26 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
-    public bool Delete(long userId, long entryId)
+    public bool Delete(long userId, long entryNo)
     {
         using var connection = factory.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM conversion_history WHERE id = $eid AND user_id = $uid";
-        command.Parameters.AddWithValue("$eid", entryId);
+        command.CommandText = "DELETE FROM conversion_history WHERE entry_no = $no AND user_id = $uid";
+        command.Parameters.AddWithValue("$no", entryNo);
         command.Parameters.AddWithValue("$uid", userId);
         return command.ExecuteNonQuery() > 0;
     }
 
-    public HistoryEntry? GetById(long userId, long entryId)
+    public HistoryEntry? GetById(long userId, long entryNo)
     {
         using var connection = factory.Open();
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            SELECT id, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc
-            FROM conversion_history WHERE id = $eid AND user_id = $uid
+            SELECT id, entry_no, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc
+            FROM conversion_history WHERE entry_no = $no AND user_id = $uid
             """;
-        command.Parameters.AddWithValue("$eid", entryId);
+        command.Parameters.AddWithValue("$no", entryNo);
         command.Parameters.AddWithValue("$uid", userId);
         using var reader = command.ExecuteReader();
         return reader.Read() ? ReadEntry(reader) : null;
@@ -230,15 +240,16 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
     private static HistoryEntry ReadEntry(SqliteDataReader r) => new(
         r.GetInt64(0),
         r.GetInt64(1),
-        r.IsDBNull(2) ? null : r.GetString(2),
+        r.GetInt64(2),
         r.IsDBNull(3) ? null : r.GetString(3),
-        r.GetString(4),
+        r.IsDBNull(4) ? null : r.GetString(4),
         r.GetString(5),
-        r.GetDecimal(6),
+        r.GetString(6),
         r.GetDecimal(7),
-        r.GetString(8),
-        r.GetDecimal(9),
+        r.GetDecimal(8),
+        r.GetString(9),
         r.GetDecimal(10),
-        r.IsDBNull(11) ? null : r.GetDecimal(11),
-        DateTime.Parse(r.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+        r.GetDecimal(11),
+        r.IsDBNull(12) ? null : r.GetDecimal(12),
+        DateTime.Parse(r.GetString(13), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
 }

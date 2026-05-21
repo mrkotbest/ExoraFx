@@ -68,15 +68,56 @@ public class ConversionHistoryStoreTests : IDisposable
         };
 
     [Fact]
-    public void Append_NewEntry_StoredAndReturnsId()
+    public void Append_NewEntry_StoredAndReturnsEntryNo()
     {
         var store = CreateStore();
-        var id = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
+        var no = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
 
-        Assert.True(id > 0);
+        Assert.Equal(1L, no);
         var page = store.GetPage(1L, 0, 10);
         Assert.Single(page);
-        Assert.Equal(id, page[0].Id);
+        Assert.Equal(1L, page[0].EntryNo);
+    }
+
+    [Fact]
+    public void Append_EntryNo_IncrementsPerUser()
+    {
+        var store = CreateStore();
+        var n1 = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
+        var n2 = store.Append(1L, "@op", "user", Forward("usd", 50m, 2000m, 150m));
+
+        Assert.Equal(1L, n1);
+        Assert.Equal(2L, n2);
+    }
+
+    [Fact]
+    public void Append_EntryNo_IsIsolatedBetweenUsers()
+    {
+        var store = CreateStore();
+        var u1n1 = store.Append(1L, "@a", "user", Forward("eur", 100m, 4000m, 300m));
+        var u2n1 = store.Append(2L, "@b", "user", Forward("usd", 200m, 8000m, 500m));
+        var u1n2 = store.Append(1L, "@a", "user", Forward("eur", 50m, 2000m, 150m));
+
+        Assert.Equal(1L, u1n1);
+        Assert.Equal(1L, u2n1);
+        Assert.Equal(2L, u1n2);
+    }
+
+    [Fact]
+    public void Delete_DoesNotRenumberRemaining()
+    {
+        var store = CreateStore();
+        store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
+        store.Append(1L, "@op", "user", Forward("usd", 50m, 2000m, 150m));
+        store.Append(1L, "@op", "user", Forward("pln", 500m, 5000m, 385m));
+
+        Assert.True(store.Delete(1L, 2L));
+
+        var page = store.GetPage(1L, 0, 10);
+        Assert.Equal(2, page.Count);
+        Assert.Contains(page, e => e.EntryNo == 1);
+        Assert.Contains(page, e => e.EntryNo == 3);
+        Assert.DoesNotContain(page, e => e.EntryNo == 2);
     }
 
     [Fact]
@@ -141,13 +182,13 @@ public class ConversionHistoryStoreTests : IDisposable
     }
 
     [Fact]
-    public void GetById_OnlyReturnsRowsForOwner()
+    public void GetByEntryNo_OnlyReturnsRowsForOwner()
     {
         var store = CreateStore();
-        var id = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
+        var no = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
 
-        Assert.NotNull(store.GetById(1L, id));
-        Assert.Null(store.GetById(2L, id));
+        Assert.NotNull(store.GetById(1L, no));
+        Assert.Null(store.GetById(2L, no));
     }
 
     [Fact]

@@ -2,6 +2,7 @@
 
 public sealed record HistoryEntry(
     long Id,
+    long EntryNo,
     long UserId,
     string? UserName,
     string? UserRole,
