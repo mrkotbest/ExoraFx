@@ -71,6 +71,16 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
+    public bool Delete(long userId, long entryId)
+    {
+        using var connection = factory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM conversion_history WHERE id = $eid AND user_id = $uid";
+        command.Parameters.AddWithValue("$eid", entryId);
+        command.Parameters.AddWithValue("$uid", userId);
+        return command.ExecuteNonQuery() > 0;
+    }
+
     public HistoryEntry? GetById(long userId, long entryId)
     {
         using var connection = factory.Open();

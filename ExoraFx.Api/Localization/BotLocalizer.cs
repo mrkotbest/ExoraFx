@@ -154,10 +154,16 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
         [BotKeys.KbShowHistory] = Trio(ru: "👁 Показать", uk: "👁 Показати", en: "👁 Show"),
         [BotKeys.KbHistoryStats] = Trio(ru: "📊 Статистика", uk: "📊 Статистика", en: "📊 Stats"),
         [BotKeys.KbConvertCommit] = Trio(ru: "🟢 Сделка", uk: "🟢 Угода", en: "🟢 Trade"),
+        [BotKeys.KbConvertUndo] = Trio(ru: "↩ Отменить", uk: "↩ Скасувати", en: "↩ Undo"),
+        [BotKeys.KbHistoryDelete] = Trio(ru: "🗑 #{0}", uk: "🗑 #{0}", en: "🗑 #{0}"),
         [BotKeys.ConvertCommittedNotice] = Trio(
             ru: "\n\n✅ *Зафиксировано* #{0}",
             uk: "\n\n✅ *Зафіксовано* #{0}",
             en: "\n\n✅ *Committed* #{0}"),
+        [BotKeys.ConvertUndoneNotice] = Trio(
+            ru: "\n\n❌ *Сделка* #{0} *отменена*",
+            uk: "\n\n❌ *Угоду* #{0} *скасовано*",
+            en: "\n\n❌ *Trade* #{0} *cancelled*"),
         [BotKeys.KbConvertTune] = Trio(ru: "🔧 Параметры", uk: "🔧 Параметри", en: "🔧 Adjust"),
         [BotKeys.KbConvertCollapse] = Trio(ru: "↩ Свернуть", uk: "↩ Згорнути", en: "↩ Collapse"),
         [BotKeys.KbStatsToday] = Trio(ru: "Сегодня", uk: "Сьогодні", en: "Today"),
@@ -171,6 +177,8 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
         [BotKeys.CbHistoryRecordingOn] = Trio(ru: "📥 Запись включена", uk: "📥 Запис увімкнено", en: "📥 Recording on"),
         [BotKeys.CbHistoryRecordingOff] = Trio(ru: "📥 Запись выключена", uk: "📥 Запис вимкнено", en: "📥 Recording off"),
         [BotKeys.CbCommitted] = Trio(ru: "✅ Сделка зафиксирована", uk: "✅ Угоду зафіксовано", en: "✅ Trade committed"),
+        [BotKeys.CbAlreadyUndone] = Trio(ru: "Уже отменено", uk: "Вже скасовано", en: "Already undone"),
+        [BotKeys.CbEntryDeleted] = Trio(ru: "🗑 Запись удалена", uk: "🗑 Запис видалено", en: "🗑 Entry deleted"),
         [BotKeys.CbRecalcFailed] = Trio(ru: "⚠️ Не удалось пересчитать — курс устарел или валюта недоступна", uk: "⚠️ Не вдалося перерахувати — курс застарів або валюта недоступна", en: "⚠️ Recalculation failed — stale rate or unsupported currency"),
         [BotKeys.CbCommitFailed] = Trio(ru: "⚠️ Не удалось сохранить сделку — повтори позже", uk: "⚠️ Не вдалося зберегти угоду — спробуй пізніше", en: "⚠️ Failed to save the trade — try again later"),
         [BotKeys.CbHistoryOff] = Trio(ru: "ℹ️ История выключена в настройках — сделка не сохранена", uk: "ℹ️ Історію вимкнено в налаштуваннях — угоду не збережено", en: "ℹ️ History is disabled in settings — trade not saved"),
@@ -325,9 +333,9 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
             en: "🥇 Biggest trade: *{0} {1}* → *{2} ₴*"),
 
         [BotKeys.HistoryStatsEmpty] = Trio(
-            ru: "История пуста — статистика появится после первого расчёта.",
-            uk: "Історія порожня — статистика з'явиться після першого розрахунку.",
-            en: "History is empty — stats will appear after your first calculation."),
+            ru: "История пуста — статистика появится после первой сделки.",
+            uk: "Історія порожня — статистика з'явиться після першої угоди.",
+            en: "History is empty — stats will appear after your first trade."),
 
         [BotKeys.HistoryStatsPeriodLabel] = Trio(
             ru: "*Период:* {0}",

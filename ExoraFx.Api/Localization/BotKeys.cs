@@ -58,6 +58,8 @@ public static class BotKeys
     public const string KbShowHistory = "kb.show_history";
     public const string KbHistoryStats = "kb.history_stats";
     public const string KbConvertCommit = "kb.convert_commit";
+    public const string KbConvertUndo = "kb.convert_undo";
+    public const string KbHistoryDelete = "kb.history_delete";
     public const string KbConvertTune = "kb.convert_tune";
     public const string KbConvertCollapse = "kb.convert_collapse";
     public const string KbStatsToday = "kb.stats_today";
@@ -133,7 +135,10 @@ public static class BotKeys
     public const string CbRecalcFailed = "cb.recalc_failed";
     public const string CbCommitFailed = "cb.commit_failed";
     public const string CbHistoryOff = "cb.history_off";
+    public const string CbAlreadyUndone = "cb.already_undone";
+    public const string CbEntryDeleted = "cb.entry_deleted";
     public const string ConvertCommittedNotice = "convert.committed_notice";
+    public const string ConvertUndoneNotice = "convert.undone_notice";
 
     public const string CbNotFound = "cb.not_found";
 }

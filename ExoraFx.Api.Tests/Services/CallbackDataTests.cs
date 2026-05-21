@@ -226,4 +226,27 @@ public class CallbackDataTests
             Assert.Equal(period, parsed.Period);
         }
     }
+
+    [Fact]
+    public void Parse_ConvertUndo_ExtractsEntryId()
+    {
+        var parsed = Assert.IsType<CallbackData.ConvertUndo>(CallbackData.Parse("cmu|42"));
+        Assert.Equal(42L, parsed.EntryId);
+    }
+
+    [Fact]
+    public void Parse_ConvertUndo_NonNumericId_ReturnsUnknown() =>
+        Assert.IsType<CallbackData.Unknown>(CallbackData.Parse("cmu|abc"));
+
+    [Fact]
+    public void Parse_HistoryEntryDelete_ExtractsIdAndOffset()
+    {
+        var parsed = Assert.IsType<CallbackData.HistoryEntryDelete>(CallbackData.Parse("hed|17|10"));
+        Assert.Equal(17L, parsed.EntryId);
+        Assert.Equal(10, parsed.PageOffset);
+    }
+
+    [Fact]
+    public void Parse_HistoryEntryDelete_NonNumericId_ReturnsUnknown() =>
+        Assert.IsType<CallbackData.Unknown>(CallbackData.Parse("hed|abc|0"));
 }

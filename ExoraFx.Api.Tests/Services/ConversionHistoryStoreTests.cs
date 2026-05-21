@@ -331,4 +331,33 @@ public class ConversionHistoryStoreTests : IDisposable
 
         Assert.Equal("usd", stats.TopCurrency);
     }
+
+    [Fact]
+    public void Delete_RemovesEntryFromOwner()
+    {
+        var store = CreateStore();
+        var id = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
+
+        Assert.True(store.Delete(1L, id));
+        Assert.Empty(store.GetPage(1L, 0, 10));
+        Assert.Equal(0, store.Count(1L));
+    }
+
+    [Fact]
+    public void Delete_OtherUsersEntry_ReturnsFalse()
+    {
+        var store = CreateStore();
+        var id = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
+
+        Assert.False(store.Delete(2L, id));
+        Assert.Equal(1, store.Count(1L));
+    }
+
+    [Fact]
+    public void Delete_NonExistentEntry_ReturnsFalse()
+    {
+        var store = CreateStore();
+
+        Assert.False(store.Delete(1L, 999L));
+    }
 }

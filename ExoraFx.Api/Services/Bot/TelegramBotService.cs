@@ -256,13 +256,13 @@ public sealed class TelegramBotService(
         if (entries.Count == 0)
             return (localizer.Get(BotKeys.HistoryEmpty, lang), backKb);
 
-        var rows = entries.Select((e, i) =>
+        var rows = entries.Select(e =>
         {
             var profitTail = e.ProfitEur is { } eur
                 ? $"{CurrencyHelper.FormatAmount(e.ProfitUah, 2)} ₴ / {CurrencyHelper.FormatAmount(eur, 2)} €"
                 : $"{CurrencyHelper.FormatAmount(e.ProfitUah, 2)} ₴";
             return
-                $"*#{i + 1}* `{e.CreatedAtUtc.ToLocalTime():HH:mm}` " +
+                $"*#{e.Id}* `{e.CreatedAtUtc.ToLocalTime():HH:mm}` " +
                 $"{CurrencyHelper.FormatAmount(e.FromAmount, 2)} {e.FromCurrency} → " +
                 $"{CurrencyHelper.FormatAmount(e.ToAmount, 2)} {e.ToCurrency}\n" +
                 $"_{e.Bank}, {CurrencyHelper.FormatAmount(e.MarginPercent, 2)}%, +{profitTail}_";
@@ -403,6 +403,14 @@ public sealed class TelegramBotService(
                     await CommitConvertCallback(cq, userId, lang, cmt, ct);
                     break;
 
+                case CallbackData.ConvertUndo cmu:
+                    await ConvertUndoCallback(cq, userId, lang, cmu, ct);
+                    break;
+
+                case CallbackData.HistoryEntryDelete hed:
+                    await HistoryEntryDeleteCallback(cq, userId, lang, hed, ct);
+                    break;
+
                 case CallbackData.RatesRefresh:
                     await rateService.RefreshAllAsync(ct);
                     if (chatId is { } cid && messageId is { } mid)
@@ -537,9 +545,56 @@ public sealed class TelegramBotService(
 
         var baseText = renderer.FormatConvert(result, marginOverridden: false, lang, defaults.ShowBestHint(userId));
         var notice = localizer.Get(BotKeys.ConvertCommittedNotice, lang, entryId);
-        await TryEditMessage(msg.Chat.Id, msg.MessageId, baseText + notice, keyboard: null, ct);
+        var undoKb = new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData(
+            localizer.Get(BotKeys.KbConvertUndo, lang),
+            $"cmu|{entryId}"));
+        await TryEditMessage(msg.Chat.Id, msg.MessageId, baseText + notice, undoKb, ct);
         botLog.LogOut(msg.Chat.Id, baseText + notice);
         await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbCommitted, lang), cancellationToken: ct);
+    }
+
+    private async Task ConvertUndoCallback(CallbackQuery cq, long userId, string? lang, CallbackData.ConvertUndo cmu, CancellationToken ct)
+    {
+        var removed = history.Delete(userId, cmu.EntryId);
+        if (!removed)
+        {
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbAlreadyUndone, lang), cancellationToken: ct);
+            return;
+        }
+
+        if (cq.Message is { } msg)
+        {
+            var existing = msg.Text ?? string.Empty;
+            var undoneNotice = localizer.Get(BotKeys.ConvertUndoneNotice, lang, cmu.EntryId);
+            var trimmed = StripCommittedNotice(existing, lang);
+            await TryEditMessage(msg.Chat.Id, msg.MessageId, trimmed + undoneNotice, keyboard: null, ct);
+            botLog.LogOut(msg.Chat.Id, trimmed + undoneNotice);
+        }
+        await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbCommitted, lang), cancellationToken: ct);
+    }
+
+    private async Task HistoryEntryDeleteCallback(CallbackQuery cq, long userId, string? lang, CallbackData.HistoryEntryDelete hed, CancellationToken ct)
+    {
+        var removed = history.Delete(userId, hed.EntryId);
+        if (!removed)
+        {
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbAlreadyUndone, lang), cancellationToken: ct);
+            return;
+        }
+
+        await UpdateHistoryScreen(cq, userId, hed.PageOffset, lang, ct);
+        await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbEntryDeleted, lang), cancellationToken: ct);
+    }
+
+    private string StripCommittedNotice(string text, string? lang)
+    {
+        var noticeProbe = localizer.Get(BotKeys.ConvertCommittedNotice, lang, 0);
+        var prefixLen = noticeProbe.IndexOf('#');
+        if (prefixLen <= 0)
+            return text;
+        var prefix = noticeProbe[..prefixLen];
+        var idx = text.LastIndexOf(prefix, StringComparison.Ordinal);
+        return idx < 0 ? text : text[..idx];
     }
 
     private async Task UpdateTableScreen(CallbackQuery cq, long userId, string currency, string bank, string? lang, CancellationToken ct)
