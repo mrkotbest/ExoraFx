@@ -115,12 +115,14 @@ public class ConversionHistoryStoreTests : IDisposable
         Assert.Equal(2, stats.TotalCount);
         Assert.Equal(0, stats.DoneCount);
         Assert.Equal(2, stats.DraftCount);
-        Assert.Equal(100m, stats.ReceivedByCurrency["eur"]);
-        Assert.Equal(50m, stats.ReceivedByCurrency["usd"]);
+        Assert.Equal(100m, stats.SoldByCurrency["eur"].Foreign);
+        Assert.Equal(4000m, stats.SoldByCurrency["eur"].Uah);
+        Assert.Equal(50m, stats.SoldByCurrency["usd"].Foreign);
+        Assert.Equal(2000m, stats.SoldByCurrency["usd"].Uah);
+        Assert.Empty(stats.BoughtByCurrency);
         Assert.Equal(0m, stats.ProfitUahDone);
         Assert.Equal(450m, stats.ProfitUahDraft);
         Assert.Equal(450m, stats.ProfitUahTotal);
-        Assert.Equal(6000m, stats.PaidUah);
     }
 
     [Fact]
@@ -139,9 +141,11 @@ public class ConversionHistoryStoreTests : IDisposable
         Assert.Equal(3, stats.TotalCount);
         Assert.Equal(2, stats.DoneCount);
         Assert.Equal(1, stats.DraftCount);
-        Assert.Equal(1099m, stats.ReceivedByCurrency["eur"]);
-        Assert.Equal(50m, stats.ReceivedByCurrency["usd"]);
-        Assert.Equal(45960m, stats.PaidUah);
+        Assert.Equal(1099m, stats.SoldByCurrency["eur"].Foreign);
+        Assert.Equal(43960m, stats.SoldByCurrency["eur"].Uah);
+        Assert.Equal(50m, stats.SoldByCurrency["usd"].Foreign);
+        Assert.Equal(2000m, stats.SoldByCurrency["usd"].Uah);
+        Assert.Empty(stats.BoughtByCurrency);
         Assert.Equal(450m, stats.ProfitUahDone);
         Assert.Equal(3000m, stats.ProfitUahDraft);
         Assert.Equal(3450m, stats.ProfitUahTotal);
@@ -213,15 +217,16 @@ public class ConversionHistoryStoreTests : IDisposable
     }
 
     [Fact]
-    public void GetStats_ReverseTrade_ForeignTrackedFromToSide()
+    public void GetStats_ReverseTrade_TracksAsBought()
     {
         var store = CreateStore();
         store.Append(1L, "@op", "user", Reverse("eur", 5000m, 121.5m, 350m));
 
         var stats = store.GetStats(1L);
 
-        Assert.Equal(121.5m, stats.ReceivedByCurrency["eur"]);
-        Assert.Equal(5000m, stats.PaidUah);
+        Assert.Equal(121.5m, stats.BoughtByCurrency["eur"].Foreign);
+        Assert.Equal(5000m, stats.BoughtByCurrency["eur"].Uah);
+        Assert.Empty(stats.SoldByCurrency);
     }
 
     [Fact]
@@ -289,10 +294,10 @@ public class ConversionHistoryStoreTests : IDisposable
         var s1 = store.GetStats(1L);
         var s2 = store.GetStats(2L);
 
-        Assert.Equal(100m, s1.ReceivedByCurrency["eur"]);
-        Assert.False(s1.ReceivedByCurrency.ContainsKey("usd"));
-        Assert.Equal(200m, s2.ReceivedByCurrency["usd"]);
-        Assert.False(s2.ReceivedByCurrency.ContainsKey("eur"));
+        Assert.Equal(100m, s1.SoldByCurrency["eur"].Foreign);
+        Assert.False(s1.SoldByCurrency.ContainsKey("usd"));
+        Assert.Equal(200m, s2.SoldByCurrency["usd"].Foreign);
+        Assert.False(s2.SoldByCurrency.ContainsKey("eur"));
     }
 
     [Fact]
@@ -378,5 +383,66 @@ public class ConversionHistoryStoreTests : IDisposable
         Assert.Equal(10000m, stats.MaxTradeUah);
         Assert.Equal("usd", stats.MaxTradeFromCurrency);
         Assert.Equal(250m, stats.MaxTradeFromAmount);
+    }
+
+    [Fact]
+    public void GetStats_BoughtVsSold_TracksDirection()
+    {
+        var store = CreateStore();
+        store.Append(1L, "@op", "user", Reverse("eur", 4000m, 100m, 308m));
+        store.Append(1L, "@op", "user", Forward("usd", 200m, 8000m, 616m));
+
+        var stats = store.GetStats(1L);
+
+        Assert.Equal(100m, stats.BoughtByCurrency["eur"].Foreign);
+        Assert.Equal(4000m, stats.BoughtByCurrency["eur"].Uah);
+        Assert.False(stats.BoughtByCurrency.ContainsKey("usd"));
+
+        Assert.Equal(200m, stats.SoldByCurrency["usd"].Foreign);
+        Assert.Equal(8000m, stats.SoldByCurrency["usd"].Uah);
+        Assert.False(stats.SoldByCurrency.ContainsKey("eur"));
+    }
+
+    [Fact]
+    public void GetStats_CrossTrade_AddsToBothDirectionsWithZeroUah()
+    {
+        var store = CreateStore();
+        var cross = new ConvertResult
+        {
+            From = "EUR",
+            To = "USD",
+            FromAmount = 100m,
+            ToAmount = 110m,
+            OfficialRate = 1m,
+            EffectiveRate = 1m,
+            MarginPercent = 5m,
+            ProfitUah = 50m,
+            ProfitEur = null,
+            Bank = "monobank",
+            IsStale = false,
+            CalculatedAt = DateTime.UtcNow.ToString("o"),
+            RateAgeSec = 0,
+        };
+        store.Append(1L, "@op", "user", cross);
+
+        var stats = store.GetStats(1L);
+
+        Assert.Equal(110m, stats.BoughtByCurrency["usd"].Foreign);
+        Assert.Equal(0m, stats.BoughtByCurrency["usd"].Uah);
+        Assert.Equal(100m, stats.SoldByCurrency["eur"].Foreign);
+        Assert.Equal(0m, stats.SoldByCurrency["eur"].Uah);
+    }
+
+    [Fact]
+    public void GetStats_TopCurrency_PicksLargestByUahSum()
+    {
+        var store = CreateStore();
+        store.Append(1L, "@op", "user", Reverse("pln", 5000m, 500m, 385m));
+        store.Append(1L, "@op", "user", Reverse("eur", 4000m, 100m, 308m));
+        store.Append(1L, "@op", "user", Reverse("usd", 8000m, 200m, 616m));
+
+        var stats = store.GetStats(1L);
+
+        Assert.Equal("usd", stats.TopCurrency);
     }
 }

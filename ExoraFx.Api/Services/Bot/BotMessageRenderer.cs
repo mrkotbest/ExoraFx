@@ -212,21 +212,43 @@ public sealed class BotMessageRenderer(
                 last.ToLocalTime().ToString("dd.MM", CultureInfo.InvariantCulture)));
         }
 
+        if (stats.BoughtByCurrency.Count > 0)
+        {
+            lines.Add("");
+            var sumUah = stats.BoughtByCurrency.Values.Sum(t => t.Uah);
+            lines.Add(stats.BoughtByCurrency.Count > 1
+                ? localizer.Get(BotKeys.HistoryStatsBoughtTitleWithSum, lang, CurrencyHelper.FormatAmount(sumUah, 2))
+                : localizer.Get(BotKeys.HistoryStatsBoughtTitle, lang));
+            foreach (var (cur, t) in stats.BoughtByCurrency.OrderByDescending(kv => kv.Value.Uah))
+                lines.Add(FormatTurnoverRow(cur, t, lang));
+        }
+
+        if (stats.SoldByCurrency.Count > 0)
+        {
+            lines.Add("");
+            var sumUah = stats.SoldByCurrency.Values.Sum(t => t.Uah);
+            lines.Add(stats.SoldByCurrency.Count > 1
+                ? localizer.Get(BotKeys.HistoryStatsSoldTitleWithSum, lang, CurrencyHelper.FormatAmount(sumUah, 2))
+                : localizer.Get(BotKeys.HistoryStatsSoldTitle, lang));
+            foreach (var (cur, t) in stats.SoldByCurrency.OrderByDescending(kv => kv.Value.Uah))
+                lines.Add(FormatTurnoverRow(cur, t, lang));
+        }
+
         lines.Add("");
         lines.Add(localizer.Get(
             BotKeys.HistoryStatsProfitDone, lang,
-            CurrencyHelper.FormatAmount(stats.ProfitUahDone, 2),
-            stats.ProfitEurDone > 0 ? $" · *{CurrencyHelper.FormatAmount(stats.ProfitEurDone, 2)} €*" : ""));
+            FormatProfitEurPrefix(stats.ProfitEurDone),
+            CurrencyHelper.FormatAmount(stats.ProfitUahDone, 2)));
 
         lines.Add(localizer.Get(
             BotKeys.HistoryStatsProfitDraft, lang,
-            CurrencyHelper.FormatAmount(stats.ProfitUahDraft, 2),
-            stats.ProfitEurDraft > 0 ? $" · *{CurrencyHelper.FormatAmount(stats.ProfitEurDraft, 2)} €*" : ""));
+            FormatProfitEurPrefix(stats.ProfitEurDraft),
+            CurrencyHelper.FormatAmount(stats.ProfitUahDraft, 2)));
 
         lines.Add(localizer.Get(
             BotKeys.HistoryStatsProfitTotal, lang,
-            CurrencyHelper.FormatAmount(stats.ProfitUahTotal, 2),
-            stats.ProfitEurTotal > 0 ? $" · *{CurrencyHelper.FormatAmount(stats.ProfitEurTotal, 2)} €*" : ""));
+            FormatProfitEurPrefix(stats.ProfitEurTotal),
+            CurrencyHelper.FormatAmount(stats.ProfitUahTotal, 2)));
 
         lines.Add(localizer.Get(BotKeys.HistoryStatsAvgMargin, lang, CurrencyHelper.FormatAmount(stats.AverageMarginPercent, 2)));
 
@@ -247,6 +269,25 @@ public sealed class BotMessageRenderer(
 
         return string.Join("\n", lines);
     }
+
+    private string FormatTurnoverRow(string currency, CurrencyTurnover turnover, string? lang) =>
+        turnover.Uah > 0
+            ? localizer.Get(
+                BotKeys.HistoryStatsTurnoverRow, lang,
+                CurrencyHelper.Flag(currency),
+                CurrencyHelper.FormatAmount(turnover.Foreign, 2),
+                CurrencyHelper.Symbol(currency),
+                CurrencyHelper.FormatAmount(turnover.Uah, 2))
+            : localizer.Get(
+                BotKeys.HistoryStatsTurnoverRowCross, lang,
+                CurrencyHelper.Flag(currency),
+                CurrencyHelper.FormatAmount(turnover.Foreign, 2),
+                CurrencyHelper.Symbol(currency));
+
+    private static string FormatProfitEurPrefix(decimal profitEur) =>
+        profitEur > 0
+            ? $"*{CurrencyHelper.FormatAmount(profitEur, 2)} €* · "
+            : "";
 
     private static string FormatProfit(decimal profitUah, decimal? profitEur)
     {

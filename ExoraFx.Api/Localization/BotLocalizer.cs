@@ -266,20 +266,50 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
             uk: "📅 Період: {0} — {1}",
             en: "📅 Period: {0} — {1}"),
 
+        [BotKeys.HistoryStatsBoughtTitle] = Trio(
+            ru: "*Получено валюты*",
+            uk: "*Отримано валюти*",
+            en: "*Currency received*"),
+
+        [BotKeys.HistoryStatsBoughtTitleWithSum] = Trio(
+            ru: "*Получено валюты* · отдано *{0} ₴*",
+            uk: "*Отримано валюти* · віддано *{0} ₴*",
+            en: "*Currency received* · paid *{0} ₴*"),
+
+        [BotKeys.HistoryStatsSoldTitle] = Trio(
+            ru: "*Отдано валюты*",
+            uk: "*Віддано валюти*",
+            en: "*Currency given*"),
+
+        [BotKeys.HistoryStatsSoldTitleWithSum] = Trio(
+            ru: "*Отдано валюты* · получено *{0} ₴*",
+            uk: "*Віддано валюти* · отримано *{0} ₴*",
+            en: "*Currency given* · received *{0} ₴*"),
+
+        [BotKeys.HistoryStatsTurnoverRow] = Trio(
+            ru: "{0} *{1} {2}* за *{3} ₴*",
+            uk: "{0} *{1} {2}* за *{3} ₴*",
+            en: "{0} *{1} {2}* for *{3} ₴*"),
+
+        [BotKeys.HistoryStatsTurnoverRowCross] = Trio(
+            ru: "{0} *{1} {2}* (кросс)",
+            uk: "{0} *{1} {2}* (крос)",
+            en: "{0} *{1} {2}* (cross)"),
+
         [BotKeys.HistoryStatsProfitDone] = Trio(
-            ru: "🟢 Прибыль: *{0} ₴*{1}",
-            uk: "🟢 Прибуток: *{0} ₴*{1}",
-            en: "🟢 Profit: *{0} ₴*{1}"),
+            ru: "🟢 Прибыль: {0}*{1} ₴*",
+            uk: "🟢 Прибуток: {0}*{1} ₴*",
+            en: "🟢 Profit: {0}*{1} ₴*"),
 
         [BotKeys.HistoryStatsProfitDraft] = Trio(
-            ru: "⏳ Прибыль: *{0} ₴*{1}",
-            uk: "⏳ Прибуток: *{0} ₴*{1}",
-            en: "⏳ Profit: *{0} ₴*{1}"),
+            ru: "⏳ Прибыль: {0}*{1} ₴*",
+            uk: "⏳ Прибуток: {0}*{1} ₴*",
+            en: "⏳ Profit: {0}*{1} ₴*"),
 
         [BotKeys.HistoryStatsProfitTotal] = Trio(
-            ru: "Σ Прибыль: *{0} ₴*{1}",
-            uk: "Σ Прибуток: *{0} ₴*{1}",
-            en: "Σ Profit: *{0} ₴*{1}"),
+            ru: "Σ Прибыль: {0}*{1} ₴*",
+            uk: "Σ Прибуток: {0}*{1} ₴*",
+            en: "Σ Profit: {0}*{1} ₴*"),
 
         [BotKeys.HistoryStatsAvgMargin] = Trio(
             ru: "📐 Средняя маржа: *{0}%*",

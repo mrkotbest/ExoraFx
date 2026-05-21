@@ -22,14 +22,16 @@ public static class HistoryState
     public const string Done = "done";
 }
 
+public sealed record CurrencyTurnover(decimal Foreign, decimal Uah);
+
 public sealed record HistoryStats(
     int TotalCount,
     int DoneCount,
     int DraftCount,
     DateTime? FirstAtUtc,
     DateTime? LastAtUtc,
-    IReadOnlyDictionary<string, decimal> ReceivedByCurrency,
-    decimal PaidUah,
+    IReadOnlyDictionary<string, CurrencyTurnover> BoughtByCurrency,
+    IReadOnlyDictionary<string, CurrencyTurnover> SoldByCurrency,
     decimal ProfitUahDone,
     decimal ProfitUahDraft,
     decimal ProfitUahTotal,
