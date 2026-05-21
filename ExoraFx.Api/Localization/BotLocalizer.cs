@@ -153,8 +153,17 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
         [BotKeys.KbClearHistory] = Trio(ru: "🗑️ Очистить всё", uk: "🗑️ Очистити все", en: "🗑️ Clear all"),
         [BotKeys.KbShowHistory] = Trio(ru: "👁 Показать", uk: "👁 Показати", en: "👁 Show"),
         [BotKeys.KbHistoryStats] = Trio(ru: "📊 Статистика", uk: "📊 Статистика", en: "📊 Stats"),
-        [BotKeys.KbConvertMark] = Trio(ru: "⏳ Отметить как сделку", uk: "⏳ Позначити як угоду", en: "⏳ Mark as trade"),
-        [BotKeys.KbConvertUnmark] = Trio(ru: "✅ Сделка ✓ (снять)", uk: "✅ Угода ✓ (зняти)", en: "✅ Trade ✓ (unmark)"),
+        [BotKeys.KbConvertCommit] = Trio(ru: "🟢 Сделка", uk: "🟢 Угода", en: "🟢 Trade"),
+        [BotKeys.KbConvertUndo] = Trio(ru: "↩ Отменить", uk: "↩ Скасувати", en: "↩ Undo"),
+        [BotKeys.KbHistoryDelete] = Trio(ru: "🗑 #{0}", uk: "🗑 #{0}", en: "🗑 #{0}"),
+        [BotKeys.ConvertCommittedNotice] = Trio(
+            ru: "\n\n✅ *Зафиксировано* #{0}",
+            uk: "\n\n✅ *Зафіксовано* #{0}",
+            en: "\n\n✅ *Committed* #{0}"),
+        [BotKeys.ConvertUndoneNotice] = Trio(
+            ru: "\n\n❌ *Сделка* #{0} *отменена*",
+            uk: "\n\n❌ *Угоду* #{0} *скасовано*",
+            en: "\n\n❌ *Trade* #{0} *cancelled*"),
         [BotKeys.KbConvertTune] = Trio(ru: "🔧 Параметры", uk: "🔧 Параметри", en: "🔧 Adjust"),
         [BotKeys.KbConvertCollapse] = Trio(ru: "↩ Свернуть", uk: "↩ Згорнути", en: "↩ Collapse"),
         [BotKeys.KbStatsToday] = Trio(ru: "Сегодня", uk: "Сьогодні", en: "Today"),
@@ -167,11 +176,15 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
         [BotKeys.CbHistoryCleared] = Trio(ru: "🗑️ Очищено", uk: "🗑️ Очищено", en: "🗑️ Cleared"),
         [BotKeys.CbHistoryRecordingOn] = Trio(ru: "📥 Запись включена", uk: "📥 Запис увімкнено", en: "📥 Recording on"),
         [BotKeys.CbHistoryRecordingOff] = Trio(ru: "📥 Запись выключена", uk: "📥 Запис вимкнено", en: "📥 Recording off"),
-        [BotKeys.CbDoneOn] = Trio(ru: "🟢 Помечено как сделка", uk: "🟢 Позначено як угоду", en: "🟢 Marked as trade"),
-        [BotKeys.CbDoneOff] = Trio(ru: "⏳ Возвращено в черновик", uk: "⏳ Повернуто в чернетку", en: "⏳ Reverted to draft"),
+        [BotKeys.CbCommitted] = Trio(ru: "✅ Сделка зафиксирована", uk: "✅ Угоду зафіксовано", en: "✅ Trade committed"),
+        [BotKeys.CbAlreadyUndone] = Trio(ru: "Уже отменено", uk: "Вже скасовано", en: "Already undone"),
+        [BotKeys.CbUndone] = Trio(ru: "↩ Сделка отменена", uk: "↩ Угоду скасовано", en: "↩ Trade undone"),
+        [BotKeys.CbEntryDeleted] = Trio(ru: "🗑 Запись удалена", uk: "🗑 Запис видалено", en: "🗑 Entry deleted"),
+        [BotKeys.CbEntryGone] = Trio(ru: "Запись уже удалена", uk: "Запис уже видалено", en: "Entry already gone"),
+        [BotKeys.CbRecalcFailed] = Trio(ru: "⚠️ Не удалось пересчитать — курс устарел или валюта недоступна", uk: "⚠️ Не вдалося перерахувати — курс застарів або валюта недоступна", en: "⚠️ Recalculation failed — stale rate or unsupported currency"),
+        [BotKeys.CbCommitFailed] = Trio(ru: "⚠️ Не удалось сохранить сделку — повтори позже", uk: "⚠️ Не вдалося зберегти угоду — спробуй пізніше", en: "⚠️ Failed to save the trade — try again later"),
+        [BotKeys.CbHistoryOff] = Trio(ru: "ℹ️ История выключена в настройках — сделка не сохранена", uk: "ℹ️ Історію вимкнено в налаштуваннях — угоду не збережено", en: "ℹ️ History is disabled in settings — trade not saved"),
         [BotKeys.CbNotFound] = Trio(ru: "Запись не найдена", uk: "Запис не знайдено", en: "Entry not found"),
-        [BotKeys.CbMarked] = Trio(ru: "🟢 Отмечено как сделка", uk: "🟢 Позначено як угоду", en: "🟢 Marked"),
-        [BotKeys.CbUnmarked] = Trio(ru: "↩ Снято с сделки", uk: "↩ Знято з угоди", en: "↩ Unmarked"),
         [BotKeys.CbBestHintOn] = Trio(ru: "🏆 Подсказка включена", uk: "🏆 Підказку увімкнено", en: "🏆 Hint enabled"),
         [BotKeys.CbBestHintOff] = Trio(ru: "🏆 Подсказка отключена", uk: "🏆 Підказку вимкнено", en: "🏆 Hint disabled"),
 
@@ -256,35 +269,50 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
             uk: "📊 *Статистика*",
             en: "📊 *Statistics*"),
 
-        [BotKeys.HistoryStatsCounts] = Trio(
-            ru: "📋 Всего операций: *{0}*\n🟢 Из них отмечено: *{1}*  ⏳ Черновиков: *{2}*",
-            uk: "📋 Усього операцій: *{0}*\n🟢 З них позначено: *{1}*  ⏳ Чернеток: *{2}*",
-            en: "📋 Total operations: *{0}*\n🟢 Marked: *{1}*  ⏳ Drafts: *{2}*"),
+        [BotKeys.HistoryStatsCount] = Trio(
+            ru: "📋 Сделок: *{0}*",
+            uk: "📋 Операцій: *{0}*",
+            en: "📋 Operations: *{0}*"),
 
         [BotKeys.HistoryStatsPeriod] = Trio(
             ru: "📅 Период: {0} — {1}",
             uk: "📅 Період: {0} — {1}",
             en: "📅 Period: {0} — {1}"),
 
-        [BotKeys.HistoryStatsVolumeTitle] = Trio(
-            ru: "*Объём по валютам*",
-            uk: "*Обсяг за валютами*",
-            en: "*Volume by currency*"),
+        [BotKeys.HistoryStatsBoughtTitle] = Trio(
+            ru: "*Получено валюты*",
+            uk: "*Отримано валюти*",
+            en: "*Currency received*"),
 
-        [BotKeys.HistoryStatsVolumeRow] = Trio(
-            ru: "{0} {1}: *{2}* {3}",
-            uk: "{0} {1}: *{2}* {3}",
-            en: "{0} {1}: *{2}* {3}"),
+        [BotKeys.HistoryStatsBoughtTitleWithSum] = Trio(
+            ru: "*Получено валюты* · отдано *{0} ₴*",
+            uk: "*Отримано валюти* · віддано *{0} ₴*",
+            en: "*Currency received* · paid *{0} ₴*"),
 
-        [BotKeys.HistoryStatsUahTitle] = Trio(
-            ru: "💰 Оборот UAH: *{0} ₴*",
-            uk: "💰 Оборот UAH: *{0} ₴*",
-            en: "💰 UAH turnover: *{0} ₴*"),
+        [BotKeys.HistoryStatsSoldTitle] = Trio(
+            ru: "*Отдано валюты*",
+            uk: "*Віддано валюти*",
+            en: "*Currency given*"),
+
+        [BotKeys.HistoryStatsSoldTitleWithSum] = Trio(
+            ru: "*Отдано валюты* · получено *{0} ₴*",
+            uk: "*Віддано валюти* · отримано *{0} ₴*",
+            en: "*Currency given* · received *{0} ₴*"),
+
+        [BotKeys.HistoryStatsTurnoverRow] = Trio(
+            ru: "{0} *{1} {2}* за *{3} ₴*",
+            uk: "{0} *{1} {2}* за *{3} ₴*",
+            en: "{0} *{1} {2}* for *{3} ₴*"),
+
+        [BotKeys.HistoryStatsTurnoverRowCross] = Trio(
+            ru: "{0} *{1} {2}* (кросс)",
+            uk: "{0} *{1} {2}* (крос)",
+            en: "{0} *{1} {2}* (cross)"),
 
         [BotKeys.HistoryStatsProfit] = Trio(
-            ru: "📈 Прибыль (расчётная): *{0} ₴*{1}",
-            uk: "📈 Прибуток (розрахунковий): *{0} ₴*{1}",
-            en: "📈 Profit (calculated): *{0} ₴*{1}"),
+            ru: "💰 Прибыль: {0}*{1} ₴*",
+            uk: "💰 Прибуток: {0}*{1} ₴*",
+            en: "💰 Profit: {0}*{1} ₴*"),
 
         [BotKeys.HistoryStatsAvgMargin] = Trio(
             ru: "📐 Средняя маржа: *{0}%*",
@@ -307,9 +335,9 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
             en: "🥇 Biggest trade: *{0} {1}* → *{2} ₴*"),
 
         [BotKeys.HistoryStatsEmpty] = Trio(
-            ru: "История пуста — статистика появится после первого расчёта.",
-            uk: "Історія порожня — статистика з'явиться після першого розрахунку.",
-            en: "History is empty — stats will appear after your first calculation."),
+            ru: "История пуста — статистика появится после первой сделки.",
+            uk: "Історія порожня — статистика з'явиться після першої угоди.",
+            en: "History is empty — stats will appear after your first trade."),
 
         [BotKeys.HistoryStatsPeriodLabel] = Trio(
             ru: "*Период:* {0}",

@@ -199,32 +199,19 @@ public sealed class TelegramBotService(
             return (renderer.FormatHistoryStats(stats, StatsPeriod.All, lang), statsKb);
         }
 
-        return RunCalculation(input.Trim(), userId, from, lang, keyboard);
+        return RunCalculation(input.Trim(), userId, lang, keyboard);
     }
 
-    private (string Text, ReplyMarkup? Keyboard) RunCalculation(string text, long? userId, User? from, string? lang, ReplyMarkup fallback)
+    private (string Text, ReplyMarkup? Keyboard) RunCalculation(string text, long? userId, string? lang, ReplyMarkup fallback)
     {
         var outcome = parser.ParseCalculation(text, userId);
         if (outcome is ParseOutcome.Success s)
         {
             var showHint = defaults.ShowBestHint(userId);
             var result = MaybeUseBestBank(s.Result, s.Direction, s.BankExplicit, showHint);
+            var commitEnabled = userId is { } uid && defaults.HistoryEnabled(uid);
 
-            long entryId = 0;
-            if (userId is { } uid && defaults.HistoryEnabled(uid))
-            {
-                try
-                {
-                    entryId = history.Append(uid, GetUserName(from), GetRole(uid), result);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(ex, "Failed to append history for user={User}", uid);
-                    botLog.LogEvent($"history append failed user={uid}: {ex.Message}");
-                }
-            }
-
-            ReplyMarkup? markup = keyboards.Convert(result, s.Direction, lang, entryId, expanded: false, isDone: false);
+            ReplyMarkup? markup = keyboards.Convert(result, s.Direction, lang, expanded: false, showCommit: commitEnabled);
             return (renderer.FormatConvert(result, s.MarginOverridden, lang, showHint), markup ?? fallback);
         }
 
@@ -269,14 +256,13 @@ public sealed class TelegramBotService(
         if (entries.Count == 0)
             return (localizer.Get(BotKeys.HistoryEmpty, lang), backKb);
 
-        var rows = entries.Select((e, i) =>
+        var rows = entries.Select(e =>
         {
             var profitTail = e.ProfitEur is { } eur
                 ? $"{CurrencyHelper.FormatAmount(e.ProfitUah, 2)} ₴ / {CurrencyHelper.FormatAmount(eur, 2)} €"
                 : $"{CurrencyHelper.FormatAmount(e.ProfitUah, 2)} ₴";
-            var marker = e.State == HistoryState.Done ? "🟢" : "⏳";
             return
-                $"{marker} *#{i + 1}* `{e.CreatedAtUtc.ToLocalTime():HH:mm}` " +
+                $"*#{e.EntryNo}* `{e.CreatedAtUtc.ToLocalTime():HH:mm}` " +
                 $"{CurrencyHelper.FormatAmount(e.FromAmount, 2)} {e.FromCurrency} → " +
                 $"{CurrencyHelper.FormatAmount(e.ToAmount, 2)} {e.ToCurrency}\n" +
                 $"_{e.Bank}, {CurrencyHelper.FormatAmount(e.MarginPercent, 2)}%, +{profitTail}_";
@@ -396,7 +382,7 @@ public sealed class TelegramBotService(
             {
                 case CallbackData.ConvertBank cb:
                     var bankToUse = cb.NewBank == "d" ? defaults.Bank(userId) : cb.NewBank;
-                    await RerenderConvertMessage(cq, lang, cb.Direction, cb.Foreign, cb.Amount, bankToUse, cb.CurrentMargin, cb.EntryId, cb.IsDone, expanded: true, marginOverridden: true, ct);
+                    await RerenderConvertMessage(cq, lang, cb.Direction, cb.Foreign, cb.Amount, bankToUse, cb.CurrentMargin, expanded: true, marginOverridden: true, ct);
                     await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbAck, lang), cancellationToken: ct);
                     break;
 
@@ -404,26 +390,25 @@ public sealed class TelegramBotService(
                     var marginToUse = cm.NewMarginToken == "d"
                         ? defaults.Margin(userId)
                         : CurrencyHelper.TryParseDecimal(cm.NewMarginToken, out var newM) ? newM : cm.CurrentMargin;
-                    await RerenderConvertMessage(cq, lang, cm.Direction, cm.Foreign, cm.Amount, cm.Bank, marginToUse, cm.EntryId, cm.IsDone, expanded: true, marginOverridden: true, ct);
+                    await RerenderConvertMessage(cq, lang, cm.Direction, cm.Foreign, cm.Amount, cm.Bank, marginToUse, expanded: true, marginOverridden: true, ct);
                     await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbAck, lang), cancellationToken: ct);
                     break;
 
                 case CallbackData.ConvertView cv:
-                    await RerenderConvertMessage(cq, lang, cv.Direction, cv.Foreign, cv.Amount, cv.Bank, cv.Margin, cv.EntryId, cv.IsDone, expanded: cv.Expanded, marginOverridden: false, ct);
+                    await RerenderConvertMessage(cq, lang, cv.Direction, cv.Foreign, cv.Amount, cv.Bank, cv.Margin, expanded: cv.Expanded, marginOverridden: false, ct);
                     await _bot!.AnswerCallbackQuery(cq.Id, cancellationToken: ct);
                     break;
 
-                case CallbackData.ConvertMark cmk:
-                    var newEntryState = history.ToggleState(userId, cmk.EntryId);
-                    if (newEntryState is null)
-                    {
-                        logger.LogWarning("Mark: entry {EntryId} not found for user {UserId}", cmk.EntryId, userId);
-                        await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbNotFound, lang), showAlert: true, cancellationToken: ct);
-                        break;
-                    }
-                    var nowDone = newEntryState == HistoryState.Done;
-                    await RerenderConvertMessage(cq, lang, cmk.Direction, cmk.Foreign, cmk.Amount, cmk.Bank, cmk.Margin, cmk.EntryId, nowDone, expanded: cmk.Expanded, marginOverridden: false, ct);
-                    await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(nowDone ? BotKeys.CbMarked : BotKeys.CbUnmarked, lang), cancellationToken: ct);
+                case CallbackData.ConvertCommit cmt:
+                    await CommitConvertCallback(cq, userId, lang, cmt, ct);
+                    break;
+
+                case CallbackData.ConvertUndo cmu:
+                    await ConvertUndoCallback(cq, userId, lang, cmu, ct);
+                    break;
+
+                case CallbackData.HistoryEntryDelete hed:
+                    await HistoryEntryDeleteCallback(cq, userId, lang, hed, ct);
                     break;
 
                 case CallbackData.RatesRefresh:
@@ -491,19 +476,6 @@ public sealed class TelegramBotService(
                     await _bot!.AnswerCallbackQuery(cq.Id, cancellationToken: ct);
                     break;
 
-                case CallbackData.HistoryEntryToggle het:
-                    var newState = history.ToggleState(userId, het.EntryId);
-                    if (newState is null)
-                    {
-                        logger.LogWarning("History toggle: entry {EntryId} not found for user {UserId}", het.EntryId, userId);
-                        botLog.LogEvent($"history toggle miss: entry {het.EntryId} not found for user {userId}");
-                        await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbNotFound, lang), showAlert: true, cancellationToken: ct);
-                        break;
-                    }
-                    await UpdateHistoryScreen(cq, userId, het.PageOffset, lang, ct);
-                    await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(newState == HistoryState.Done ? BotKeys.CbDoneOn : BotKeys.CbDoneOff, lang), cancellationToken: ct);
-                    break;
-
                 default:
                     await _bot!.AnswerCallbackQuery(cq.Id, cancellationToken: ct);
                     break;
@@ -523,7 +495,7 @@ public sealed class TelegramBotService(
         }
     }
 
-    private async Task RerenderConvertMessage(CallbackQuery cq, string? lang, char direction, string foreign, decimal amount, string bank, decimal margin, long entryId, bool isDone, bool expanded, bool marginOverridden, CancellationToken ct)
+    private async Task RerenderConvertMessage(CallbackQuery cq, string? lang, char direction, string foreign, decimal amount, string bank, decimal margin, bool expanded, bool marginOverridden, CancellationToken ct)
     {
         var dir = direction == 'r' ? ConversionDirection.Reverse : ConversionDirection.Forward;
         var result = dir == ConversionDirection.Reverse
@@ -534,9 +506,95 @@ public sealed class TelegramBotService(
             return;
 
         var text = renderer.FormatConvert(result, marginOverridden, lang, defaults.ShowBestHint(cq.From.Id));
-        var keyboard = keyboards.Convert(result, dir, lang, entryId, expanded, isDone);
+        var keyboard = keyboards.Convert(result, dir, lang, expanded);
         await TryEditMessage(msg.Chat.Id, msg.MessageId, text, keyboard, ct);
         botLog.LogOut(msg.Chat.Id, text);
+    }
+
+    private async Task CommitConvertCallback(CallbackQuery cq, long userId, string? lang, CallbackData.ConvertCommit cmt, CancellationToken ct)
+    {
+        if (!defaults.HistoryEnabled(userId))
+        {
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbHistoryOff, lang), showAlert: true, cancellationToken: ct);
+            return;
+        }
+
+        var dir = cmt.Direction == 'r' ? ConversionDirection.Reverse : ConversionDirection.Forward;
+        var result = dir == ConversionDirection.Reverse
+            ? conversion.ConvertReverse(cmt.Foreign, cmt.Amount, cmt.Bank, cmt.Margin)
+            : conversion.Convert(cmt.Foreign, CurrencyHelper.Uah, cmt.Amount, cmt.Bank, cmt.Margin);
+
+        if (result is null || cq.Message is not { } msg)
+        {
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbRecalcFailed, lang), showAlert: true, cancellationToken: ct);
+            return;
+        }
+
+        long entryNo;
+        try
+        {
+            entryNo = history.Append(userId, GetUserName(cq.From), GetRole(userId), result);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to append history for user={User}", userId);
+            botLog.LogEvent($"history append failed user={userId}: {ex.Message}");
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbCommitFailed, lang), showAlert: true, cancellationToken: ct);
+            return;
+        }
+
+        var baseText = renderer.FormatConvert(result, marginOverridden: false, lang, defaults.ShowBestHint(userId));
+        var notice = localizer.Get(BotKeys.ConvertCommittedNotice, lang, entryNo);
+        var undoKb = new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData(
+            localizer.Get(BotKeys.KbConvertUndo, lang),
+            $"cmu|{entryNo}"));
+        await TryEditMessage(msg.Chat.Id, msg.MessageId, baseText + notice, undoKb, ct);
+        botLog.LogOut(msg.Chat.Id, baseText + notice);
+        await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbCommitted, lang), cancellationToken: ct);
+    }
+
+    private async Task ConvertUndoCallback(CallbackQuery cq, long userId, string? lang, CallbackData.ConvertUndo cmu, CancellationToken ct)
+    {
+        var removed = history.Delete(userId, cmu.EntryNo);
+        if (!removed)
+        {
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbAlreadyUndone, lang), cancellationToken: ct);
+            return;
+        }
+
+        if (cq.Message is { } msg)
+        {
+            var existing = msg.Text ?? string.Empty;
+            var undoneNotice = localizer.Get(BotKeys.ConvertUndoneNotice, lang, cmu.EntryNo);
+            var trimmed = StripCommittedNotice(existing, lang);
+            await TryEditMessage(msg.Chat.Id, msg.MessageId, trimmed + undoneNotice, keyboard: null, ct);
+            botLog.LogOut(msg.Chat.Id, trimmed + undoneNotice);
+        }
+        await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbUndone, lang), cancellationToken: ct);
+    }
+
+    private async Task HistoryEntryDeleteCallback(CallbackQuery cq, long userId, string? lang, CallbackData.HistoryEntryDelete hed, CancellationToken ct)
+    {
+        var removed = history.Delete(userId, hed.EntryNo);
+        if (!removed)
+        {
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbEntryGone, lang), cancellationToken: ct);
+            return;
+        }
+
+        await UpdateHistoryScreen(cq, userId, hed.PageOffset, lang, ct);
+        await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbEntryDeleted, lang), cancellationToken: ct);
+    }
+
+    private string StripCommittedNotice(string text, string? lang)
+    {
+        var noticeProbe = MarkdownHelper.Strip(localizer.Get(BotKeys.ConvertCommittedNotice, lang, 0));
+        var prefixLen = noticeProbe.IndexOf('#');
+        if (prefixLen <= 0)
+            return text;
+        var prefix = noticeProbe[..prefixLen];
+        var idx = text.LastIndexOf(prefix, StringComparison.Ordinal);
+        return idx < 0 ? text : text[..idx];
     }
 
     private async Task UpdateTableScreen(CallbackQuery cq, long userId, string currency, string bank, string? lang, CancellationToken ct)

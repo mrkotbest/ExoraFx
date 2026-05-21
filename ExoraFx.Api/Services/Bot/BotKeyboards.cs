@@ -15,7 +15,7 @@ public sealed class BotKeyboards(IBotLocalizer localizer, ILanguageValidator lan
     private static readonly decimal[] MarginPresets = [3m, 5m, 7m, 10m];
     private static readonly decimal[] AmountPresets = [50m, 100m, 500m, 1000m];
 
-    public InlineKeyboardMarkup? Convert(ConvertResult result, ConversionDirection direction, string? lang, long entryId, bool expanded, bool isDone)
+    public InlineKeyboardMarkup? Convert(ConvertResult result, ConversionDirection direction, string? lang, bool expanded, bool showCommit = true)
     {
         if (direction == ConversionDirection.Cross)
             return null;
@@ -25,19 +25,19 @@ public sealed class BotKeyboards(IBotLocalizer localizer, ILanguageValidator lan
         var amount = direction == ConversionDirection.Forward ? result.FromAmount : result.ToAmount;
         var amountStr = amount.ToString("0.##", CultureInfo.InvariantCulture);
         var marginStr = result.MarginPercent.ToString("0.##", CultureInfo.InvariantCulture);
-        var mode = expanded ? 'e' : 'c';
 
         if (!expanded)
         {
             var actionRow = new List<InlineKeyboardButton>(2);
-            if (entryId > 0)
+            if (showCommit)
             {
-                var markLabel = localizer.Get(isDone ? BotKeys.KbConvertUnmark : BotKeys.KbConvertMark, lang);
-                actionRow.Add(InlineKeyboardButton.WithCallbackData(markLabel, $"cmk|{entryId}|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}|{mode}"));
+                actionRow.Add(InlineKeyboardButton.WithCallbackData(
+                    localizer.Get(BotKeys.KbConvertCommit, lang),
+                    $"cmt|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}"));
             }
             actionRow.Add(InlineKeyboardButton.WithCallbackData(
                 localizer.Get(BotKeys.KbConvertTune, lang),
-                $"cv|e|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}|{entryId}|{(isDone ? 1 : 0)}"));
+                $"cv|e|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}"));
             return new InlineKeyboardMarkup([actionRow.ToArray()]);
         }
 
@@ -46,26 +46,26 @@ public sealed class BotKeyboards(IBotLocalizer localizer, ILanguageValidator lan
         var bankRow = Banks
             .Select(b => InlineKeyboardButton.WithCallbackData(
                 FormatBankLabel(b, current: result.Bank, best: bestBank),
-                ConvertBank(dir, foreign, amountStr, result.Bank, marginStr, b, entryId, isDone)))
+                ConvertBank(dir, foreign, amountStr, result.Bank, marginStr, b)))
             .Append(InlineKeyboardButton.WithCallbackData(
                 localizer.Get(BotKeys.KbDefaultBank, lang),
-                ConvertBank(dir, foreign, amountStr, result.Bank, marginStr, "d", entryId, isDone)))
+                ConvertBank(dir, foreign, amountStr, result.Bank, marginStr, "d")))
             .ToArray();
 
         var marginRow = new[]
         {
-            InlineKeyboardButton.WithCallbackData("−1%", ConvertMargin(dir, foreign, amountStr, result.Bank, marginStr, ShiftMargin(result.MarginPercent, -1m), entryId, isDone)),
-            InlineKeyboardButton.WithCallbackData("+1%", ConvertMargin(dir, foreign, amountStr, result.Bank, marginStr, ShiftMargin(result.MarginPercent, +1m), entryId, isDone)),
+            InlineKeyboardButton.WithCallbackData("−1%", ConvertMargin(dir, foreign, amountStr, result.Bank, marginStr, ShiftMargin(result.MarginPercent, -1m))),
+            InlineKeyboardButton.WithCallbackData("+1%", ConvertMargin(dir, foreign, amountStr, result.Bank, marginStr, ShiftMargin(result.MarginPercent, +1m))),
             InlineKeyboardButton.WithCallbackData(
                 localizer.Get(BotKeys.KbDefaultMargin, lang),
-                ConvertMargin(dir, foreign, amountStr, result.Bank, marginStr, "d", entryId, isDone)),
+                ConvertMargin(dir, foreign, amountStr, result.Bank, marginStr, "d")),
         };
 
         var collapseRow = new[]
         {
             InlineKeyboardButton.WithCallbackData(
                 localizer.Get(BotKeys.KbConvertCollapse, lang),
-                $"cv|c|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}|{entryId}|{(isDone ? 1 : 0)}"),
+                $"cv|c|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}"),
         };
 
         return new InlineKeyboardMarkup([bankRow, marginRow, collapseRow]);
@@ -104,14 +104,15 @@ public sealed class BotKeyboards(IBotLocalizer localizer, ILanguageValidator lan
 
         if (entries.Count > 0)
         {
-            var toggles = new InlineKeyboardButton[entries.Count];
+            var deleteRow = new InlineKeyboardButton[entries.Count];
             for (var i = 0; i < entries.Count; i++)
             {
                 var e = entries[i];
-                var label = e.State == HistoryState.Done ? $"🟢 #{i + 1}" : $"⏳ #{i + 1}";
-                toggles[i] = InlineKeyboardButton.WithCallbackData(label, $"htg|{e.Id}|{offset}");
+                deleteRow[i] = InlineKeyboardButton.WithCallbackData(
+                    localizer.Get(BotKeys.KbHistoryDelete, lang, e.EntryNo),
+                    $"hed|{e.EntryNo}|{offset}");
             }
-            rows.Add(toggles);
+            rows.Add(deleteRow);
         }
 
         var hasPrev = offset > 0;
@@ -276,11 +277,11 @@ public sealed class BotKeyboards(IBotLocalizer localizer, ILanguageValidator lan
         InlineKeyboardButton.WithCallbackData(localizer.Get(BotKeys.KbBack, lang), "so|menu"),
     ];
 
-    private static string ConvertBank(char dir, string foreign, string amount, string currentBank, string margin, string newBank, long entryId, bool isDone) =>
-        $"cb|{dir}|{foreign}|{amount}|{currentBank}|{margin}|{newBank}|{entryId}|{(isDone ? 1 : 0)}";
+    private static string ConvertBank(char dir, string foreign, string amount, string currentBank, string margin, string newBank) =>
+        $"cb|{dir}|{foreign}|{amount}|{currentBank}|{margin}|{newBank}";
 
-    private static string ConvertMargin(char dir, string foreign, string amount, string bank, string currentMargin, string newMargin, long entryId, bool isDone) =>
-        $"cm|{dir}|{foreign}|{amount}|{bank}|{currentMargin}|{newMargin}|{entryId}|{(isDone ? 1 : 0)}";
+    private static string ConvertMargin(char dir, string foreign, string amount, string bank, string currentMargin, string newMargin) =>
+        $"cm|{dir}|{foreign}|{amount}|{bank}|{currentMargin}|{newMargin}";
 
     private static string ShiftMargin(decimal current, decimal delta)
     {
@@ -295,10 +296,10 @@ public abstract record CallbackData
 {
     private CallbackData() { }
 
-    public sealed record ConvertBank(char Direction, string Foreign, decimal Amount, string CurrentBank, decimal CurrentMargin, string NewBank, long EntryId, bool IsDone) : CallbackData;
-    public sealed record ConvertMargin(char Direction, string Foreign, decimal Amount, string Bank, decimal CurrentMargin, string NewMarginToken, long EntryId, bool IsDone) : CallbackData;
-    public sealed record ConvertView(bool Expanded, char Direction, string Foreign, decimal Amount, string Bank, decimal Margin, long EntryId, bool IsDone) : CallbackData;
-    public sealed record ConvertMark(long EntryId, char Direction, string Foreign, decimal Amount, string Bank, decimal Margin, bool Expanded) : CallbackData;
+    public sealed record ConvertBank(char Direction, string Foreign, decimal Amount, string CurrentBank, decimal CurrentMargin, string NewBank) : CallbackData;
+    public sealed record ConvertMargin(char Direction, string Foreign, decimal Amount, string Bank, decimal CurrentMargin, string NewMarginToken) : CallbackData;
+    public sealed record ConvertView(bool Expanded, char Direction, string Foreign, decimal Amount, string Bank, decimal Margin) : CallbackData;
+    public sealed record ConvertCommit(char Direction, string Foreign, decimal Amount, string Bank, decimal Margin) : CallbackData;
     public sealed record RatesRefresh : CallbackData;
     public sealed record SettingsOpen(string Field) : CallbackData;
     public sealed record SettingsApply(string Field, string Value) : CallbackData;
@@ -311,7 +312,8 @@ public abstract record CallbackData
     public sealed record HistoryToggle(bool Enabled) : CallbackData;
     public sealed record BestHintToggle(bool Enabled) : CallbackData;
     public sealed record HistoryStatsOpen(string Period) : CallbackData;
-    public sealed record HistoryEntryToggle(long EntryId, int PageOffset) : CallbackData;
+    public sealed record ConvertUndo(long EntryNo) : CallbackData;
+    public sealed record HistoryEntryDelete(long EntryNo, int PageOffset) : CallbackData;
     public sealed record Unknown(string Raw) : CallbackData;
 
     public static CallbackData Parse(string raw)
@@ -331,33 +333,30 @@ public abstract record CallbackData
             ["bh", "on"] => new BestHintToggle(true),
             ["bh", "off"] => new BestHintToggle(false),
             ["hp", var off] when int.TryParse(off, NumberStyles.Integer, CultureInfo.InvariantCulture, out var o) => new HistoryPage(o),
-            ["htg", var eid, var off]
-                when long.TryParse(eid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryId)
-                    && int.TryParse(off, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pageOff)
-                => new HistoryEntryToggle(entryId, pageOff),
             ["so", var field] => new SettingsOpen(field),
             ["sa", var field, var value] => new SettingsApply(field, value),
             ["sp", var field] => new SettingsCustomPrompt(field),
             ["tt", var c, var b] => new TableModify(c, b),
             ["ts", var c, var b] => new ScenarioModify(c, b),
-            ["cb", [var dir], var foreign, var amount, var bank, var margin, var newBank, var eid, var done]
+            ["cb", [var dir], var foreign, var amount, var bank, var margin, var newBank]
                 when TryDecimal(amount, out var a) && TryDecimal(margin, out var m)
-                    && long.TryParse(eid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryId)
-                => new ConvertBank(dir, foreign, a, bank, m, newBank, entryId, done == "1"),
-            ["cm", [var dir], var foreign, var amount, var bank, var margin, var newMargin, var eid, var done]
+                => new ConvertBank(dir, foreign, a, bank, m, newBank),
+            ["cm", [var dir], var foreign, var amount, var bank, var margin, var newMargin]
                 when TryDecimal(amount, out var a) && TryDecimal(margin, out var m)
-                    && long.TryParse(eid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryId)
-                => new ConvertMargin(dir, foreign, a, bank, m, newMargin, entryId, done == "1"),
-            ["cv", var modeStr, [var dir], var foreign, var amount, var bank, var margin, var eid, var done]
+                => new ConvertMargin(dir, foreign, a, bank, m, newMargin),
+            ["cv", var modeStr, [var dir], var foreign, var amount, var bank, var margin]
                 when (modeStr == "e" || modeStr == "c")
                     && TryDecimal(amount, out var a) && TryDecimal(margin, out var m)
-                    && long.TryParse(eid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryId)
-                => new ConvertView(modeStr == "e", dir, foreign, a, bank, m, entryId, done == "1"),
-            ["cmk", var eid, [var dir], var foreign, var amount, var bank, var margin, var modeStr]
-                when long.TryParse(eid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryId)
-                    && TryDecimal(amount, out var a) && TryDecimal(margin, out var m)
-                    && (modeStr == "e" || modeStr == "c")
-                => new ConvertMark(entryId, dir, foreign, a, bank, m, modeStr == "e"),
+                => new ConvertView(modeStr == "e", dir, foreign, a, bank, m),
+            ["cmt", [var dir], var foreign, var amount, var bank, var margin]
+                when TryDecimal(amount, out var a) && TryDecimal(margin, out var m)
+                => new ConvertCommit(dir, foreign, a, bank, m),
+            ["cmu", var eno] when long.TryParse(eno, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryNo)
+                => new ConvertUndo(entryNo),
+            ["hed", var eno, var off]
+                when long.TryParse(eno, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryNo)
+                    && int.TryParse(off, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pageOff)
+                => new HistoryEntryDelete(entryNo, pageOff),
             _ => new Unknown(raw),
         };
     }

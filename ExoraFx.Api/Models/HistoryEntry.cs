@@ -2,6 +2,7 @@
 
 public sealed record HistoryEntry(
     long Id,
+    long EntryNo,
     long UserId,
     string? UserName,
     string? UserRole,
@@ -13,23 +14,16 @@ public sealed record HistoryEntry(
     decimal MarginPercent,
     decimal ProfitUah,
     decimal? ProfitEur,
-    DateTime CreatedAtUtc,
-    string State);
+    DateTime CreatedAtUtc);
 
-public static class HistoryState
-{
-    public const string Draft = "draft";
-    public const string Done = "done";
-}
+public sealed record CurrencyTurnover(decimal Foreign, decimal Uah);
 
 public sealed record HistoryStats(
     int TotalCount,
-    int DoneCount,
-    int DraftCount,
     DateTime? FirstAtUtc,
     DateTime? LastAtUtc,
-    IReadOnlyDictionary<string, decimal> ReceivedByCurrency,
-    decimal PaidUah,
+    IReadOnlyDictionary<string, CurrencyTurnover> BoughtByCurrency,
+    IReadOnlyDictionary<string, CurrencyTurnover> SoldByCurrency,
     decimal ProfitUah,
     decimal ProfitEur,
     decimal AverageMarginPercent,

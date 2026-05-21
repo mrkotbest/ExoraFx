@@ -201,7 +201,7 @@ public sealed class BotMessageRenderer(
             localizer.Get(BotKeys.HistoryStatsHeader, lang),
             localizer.Get(BotKeys.HistoryStatsPeriodLabel, lang, periodLabel),
             "",
-            localizer.Get(BotKeys.HistoryStatsCounts, lang, stats.TotalCount, stats.DoneCount, stats.DraftCount),
+            localizer.Get(BotKeys.HistoryStatsCount, lang, stats.TotalCount),
         };
 
         if (stats.FirstAtUtc is { } first && stats.LastAtUtc is { } last)
@@ -212,28 +212,33 @@ public sealed class BotMessageRenderer(
                 last.ToLocalTime().ToString("dd.MM", CultureInfo.InvariantCulture)));
         }
 
-        if (stats.ReceivedByCurrency.Count > 0)
+        if (stats.BoughtByCurrency.Count > 0)
         {
             lines.Add("");
-            lines.Add(localizer.Get(BotKeys.HistoryStatsVolumeTitle, lang));
-            foreach (var (cur, amount) in stats.ReceivedByCurrency.OrderByDescending(kv => kv.Value))
-            {
-                lines.Add(localizer.Get(
-                    BotKeys.HistoryStatsVolumeRow, lang,
-                    CurrencyHelper.Flag(cur),
-                    cur.ToUpperInvariant(),
-                    CurrencyHelper.FormatAmount(amount, 2),
-                    CurrencyHelper.Symbol(cur)));
-            }
+            var sumUah = stats.BoughtByCurrency.Values.Sum(t => t.Uah);
+            lines.Add(stats.BoughtByCurrency.Count > 1
+                ? localizer.Get(BotKeys.HistoryStatsBoughtTitleWithSum, lang, CurrencyHelper.FormatAmount(sumUah, 2))
+                : localizer.Get(BotKeys.HistoryStatsBoughtTitle, lang));
+            foreach (var (cur, t) in stats.BoughtByCurrency.OrderByDescending(kv => kv.Value.Uah))
+                lines.Add(FormatTurnoverRow(cur, t, lang));
+        }
+
+        if (stats.SoldByCurrency.Count > 0)
+        {
+            lines.Add("");
+            var sumUah = stats.SoldByCurrency.Values.Sum(t => t.Uah);
+            lines.Add(stats.SoldByCurrency.Count > 1
+                ? localizer.Get(BotKeys.HistoryStatsSoldTitleWithSum, lang, CurrencyHelper.FormatAmount(sumUah, 2))
+                : localizer.Get(BotKeys.HistoryStatsSoldTitle, lang));
+            foreach (var (cur, t) in stats.SoldByCurrency.OrderByDescending(kv => kv.Value.Uah))
+                lines.Add(FormatTurnoverRow(cur, t, lang));
         }
 
         lines.Add("");
-        lines.Add(localizer.Get(BotKeys.HistoryStatsUahTitle, lang, CurrencyHelper.FormatAmount(stats.PaidUah, 2)));
-
-        var profitEurTail = stats.ProfitEur > 0
-            ? $" · *{CurrencyHelper.FormatAmount(stats.ProfitEur, 2)} €*"
-            : "";
-        lines.Add(localizer.Get(BotKeys.HistoryStatsProfit, lang, CurrencyHelper.FormatAmount(stats.ProfitUah, 2), profitEurTail));
+        lines.Add(localizer.Get(
+            BotKeys.HistoryStatsProfit, lang,
+            FormatProfitEurPrefix(stats.ProfitEur),
+            CurrencyHelper.FormatAmount(stats.ProfitUah, 2)));
 
         lines.Add(localizer.Get(BotKeys.HistoryStatsAvgMargin, lang, CurrencyHelper.FormatAmount(stats.AverageMarginPercent, 2)));
 
@@ -254,6 +259,25 @@ public sealed class BotMessageRenderer(
 
         return string.Join("\n", lines);
     }
+
+    private string FormatTurnoverRow(string currency, CurrencyTurnover turnover, string? lang) =>
+        turnover.Uah > 0
+            ? localizer.Get(
+                BotKeys.HistoryStatsTurnoverRow, lang,
+                CurrencyHelper.Flag(currency),
+                CurrencyHelper.FormatAmount(turnover.Foreign, 2),
+                CurrencyHelper.Symbol(currency),
+                CurrencyHelper.FormatAmount(turnover.Uah, 2))
+            : localizer.Get(
+                BotKeys.HistoryStatsTurnoverRowCross, lang,
+                CurrencyHelper.Flag(currency),
+                CurrencyHelper.FormatAmount(turnover.Foreign, 2),
+                CurrencyHelper.Symbol(currency));
+
+    private static string FormatProfitEurPrefix(decimal profitEur) =>
+        profitEur > 0
+            ? $"*{CurrencyHelper.FormatAmount(profitEur, 2)} €* · "
+            : "";
 
     private static string FormatProfit(decimal profitUah, decimal? profitEur)
     {

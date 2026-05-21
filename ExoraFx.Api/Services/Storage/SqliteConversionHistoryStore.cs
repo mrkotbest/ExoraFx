@@ -11,16 +11,25 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
     public long Append(long userId, string? userName, string userRole, ConvertResult result)
     {
         using var connection = factory.Open();
+
+        long nextNo;
+        using (var nextCmd = connection.CreateCommand())
+        {
+            nextCmd.CommandText = "SELECT COALESCE(MAX(entry_no), 0) + 1 FROM conversion_history WHERE user_id = $uid";
+            nextCmd.Parameters.AddWithValue("$uid", userId);
+            nextNo = Convert.ToInt64(nextCmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
+
         using var command = connection.CreateCommand();
         command.CommandText =
             """
             INSERT INTO conversion_history
-                (user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc, state)
+                (user_id, entry_no, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc)
             VALUES
-                ($id, $name, $role, $from, $to, $fromA, $toA, $bank, $margin, $profitUah, $profitEur, $created, $state);
-            SELECT last_insert_rowid();
+                ($id, $no, $name, $role, $from, $to, $fromA, $toA, $bank, $margin, $profitUah, $profitEur, $created)
             """;
         command.Parameters.AddWithValue("$id", userId);
+        command.Parameters.AddWithValue("$no", nextNo);
         command.Parameters.AddWithValue("$name", (object?)userName ?? DBNull.Value);
         command.Parameters.AddWithValue("$role", userRole);
         command.Parameters.AddWithValue("$from", result.From);
@@ -32,8 +41,8 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         command.Parameters.AddWithValue("$profitUah", (double)result.ProfitUah);
         command.Parameters.AddWithValue("$profitEur", result.ProfitEur is { } eur ? (double)eur : (object)DBNull.Value);
         command.Parameters.AddWithValue("$created", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
-        command.Parameters.AddWithValue("$state", HistoryState.Draft);
-        return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+        command.ExecuteNonQuery();
+        return nextNo;
     }
 
     public IReadOnlyList<HistoryEntry> GetPage(long userId, int offset, int take)
@@ -45,7 +54,7 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            SELECT id, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc, state
+            SELECT id, entry_no, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc
             FROM conversion_history
             WHERE user_id = $id
             ORDER BY id DESC
@@ -72,36 +81,26 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
-    public string? ToggleState(long userId, long entryId)
+    public bool Delete(long userId, long entryNo)
     {
         using var connection = factory.Open();
-        using var read = connection.CreateCommand();
-        read.CommandText = "SELECT state FROM conversion_history WHERE id = $eid AND user_id = $uid";
-        read.Parameters.AddWithValue("$eid", entryId);
-        read.Parameters.AddWithValue("$uid", userId);
-        if (read.ExecuteScalar() is not string current)
-            return null;
-
-        var next = current == HistoryState.Done ? HistoryState.Draft : HistoryState.Done;
-        using var update = connection.CreateCommand();
-        update.CommandText = "UPDATE conversion_history SET state = $state WHERE id = $eid AND user_id = $uid";
-        update.Parameters.AddWithValue("$state", next);
-        update.Parameters.AddWithValue("$eid", entryId);
-        update.Parameters.AddWithValue("$uid", userId);
-        update.ExecuteNonQuery();
-        return next;
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM conversion_history WHERE entry_no = $no AND user_id = $uid";
+        command.Parameters.AddWithValue("$no", entryNo);
+        command.Parameters.AddWithValue("$uid", userId);
+        return command.ExecuteNonQuery() > 0;
     }
 
-    public HistoryEntry? GetById(long userId, long entryId)
+    public HistoryEntry? GetByEntryNo(long userId, long entryNo)
     {
         using var connection = factory.Open();
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            SELECT id, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc, state
-            FROM conversion_history WHERE id = $eid AND user_id = $uid
+            SELECT id, entry_no, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc
+            FROM conversion_history WHERE entry_no = $no AND user_id = $uid
             """;
-        command.Parameters.AddWithValue("$eid", entryId);
+        command.Parameters.AddWithValue("$no", entryNo);
         command.Parameters.AddWithValue("$uid", userId);
         using var reader = command.ExecuteReader();
         return reader.Read() ? ReadEntry(reader) : null;
@@ -112,18 +111,16 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         using var connection = factory.Open();
 
         var totalCount = 0;
-        var doneCount = 0;
-        var draftCount = 0;
         DateTime? firstAt = null;
         DateTime? lastAt = null;
-        var paidUah = 0m;
         var profitUah = 0m;
         var profitEur = 0m;
         decimal marginSum = 0m;
         decimal maxTradeUah = 0m;
         string? maxTradeCur = null;
         decimal maxTradeFromAmount = 0m;
-        var received = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        var bought = new Dictionary<string, (decimal Foreign, decimal Uah)>(StringComparer.OrdinalIgnoreCase);
+        var sold = new Dictionary<string, (decimal Foreign, decimal Uah)>(StringComparer.OrdinalIgnoreCase);
         var bankCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         var (whereClause, parameters) = BuildPeriodFilter(userId, sinceUtc, untilUtc);
@@ -132,7 +129,7 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         {
             rows.CommandText =
                 $"""
-                SELECT from_currency, to_currency, from_amount, to_amount, profit_uah, profit_eur, margin_percent, created_at_utc, bank, state
+                SELECT from_currency, to_currency, from_amount, to_amount, profit_uah, profit_eur, margin_percent, created_at_utc, bank
                 FROM conversion_history WHERE {whereClause}
                 """;
             foreach (var (k, v) in parameters)
@@ -145,29 +142,33 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
                 var fromAmt = r.GetDecimal(2);
                 var toAmt = r.GetDecimal(3);
                 profitUah += r.GetDecimal(4);
-                if (!r.IsDBNull(5))
-                    profitEur += r.GetDecimal(5);
+                profitEur += r.IsDBNull(5) ? 0m : r.GetDecimal(5);
                 marginSum += r.GetDecimal(6);
                 var createdAt = DateTime.Parse(r.GetString(7), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
                 var bank = r.GetString(8);
-                var state = r.GetString(9);
 
                 totalCount++;
-                if (state == HistoryState.Done) doneCount++;
-                else draftCount++;
 
                 if (firstAt is null || createdAt < firstAt) firstAt = createdAt;
                 if (lastAt is null || createdAt > lastAt) lastAt = createdAt;
 
-                if (fromCur != "uah")
-                    received[fromCur] = received.GetValueOrDefault(fromCur) + fromAmt;
-                else
-                    paidUah += fromAmt;
-
-                if (toCur != "uah")
-                    received[toCur] = received.GetValueOrDefault(toCur) + toAmt;
-                else
-                    paidUah += toAmt;
+                if (fromCur == "uah" && toCur != "uah")
+                {
+                    var prev = bought.GetValueOrDefault(toCur);
+                    bought[toCur] = (prev.Foreign + toAmt, prev.Uah + fromAmt);
+                }
+                else if (fromCur != "uah" && toCur == "uah")
+                {
+                    var prev = sold.GetValueOrDefault(fromCur);
+                    sold[fromCur] = (prev.Foreign + fromAmt, prev.Uah + toAmt);
+                }
+                else if (fromCur != "uah" && toCur != "uah")
+                {
+                    var b = bought.GetValueOrDefault(toCur);
+                    bought[toCur] = (b.Foreign + toAmt, b.Uah);
+                    var s = sold.GetValueOrDefault(fromCur);
+                    sold[fromCur] = (s.Foreign + fromAmt, s.Uah);
+                }
 
                 var uahForTrade = toCur == "uah" ? toAmt : fromCur == "uah" ? fromAmt : 0m;
                 if (uahForTrade > maxTradeUah)
@@ -181,15 +182,33 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
             }
         }
 
+        static IReadOnlyDictionary<string, CurrencyTurnover> Materialize(Dictionary<string, (decimal Foreign, decimal Uah)> src) =>
+            src.ToDictionary(
+                kv => kv.Key,
+                kv => new CurrencyTurnover(kv.Value.Foreign, kv.Value.Uah),
+                StringComparer.OrdinalIgnoreCase);
+
         if (totalCount == 0)
-            return new HistoryStats(0, 0, 0, null, null, received, 0m, 0m, 0m, 0m, null, 0, null, 0m, null, 0m);
+            return new HistoryStats(
+                0, null, null, Materialize(bought), Materialize(sold),
+                0m, 0m, 0m, null, 0, null, 0m, null, 0m);
 
         var topBankPair = bankCounts.OrderByDescending(kv => kv.Value).FirstOrDefault();
         var avgMargin = marginSum / totalCount;
-        var topCurrency = received.Count == 0 ? null : received.OrderByDescending(kv => kv.Value).First().Key;
+        var uahPerCurrency = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (cur, t) in bought)
+            uahPerCurrency[cur] = uahPerCurrency.GetValueOrDefault(cur) + t.Uah;
+        foreach (var (cur, t) in sold)
+            uahPerCurrency[cur] = uahPerCurrency.GetValueOrDefault(cur) + t.Uah;
+        var topCurrency = uahPerCurrency.Count == 0
+            ? null
+            : uahPerCurrency.OrderByDescending(kv => kv.Value).First().Key;
         return new HistoryStats(
-            totalCount, doneCount, draftCount, firstAt, lastAt, received, paidUah, profitUah, profitEur,
-            avgMargin, topBankPair.Key, topBankPair.Value, topCurrency, maxTradeUah, maxTradeCur, maxTradeFromAmount);
+            totalCount, firstAt, lastAt,
+            Materialize(bought), Materialize(sold),
+            profitUah, profitEur,
+            avgMargin, topBankPair.Key, topBankPair.Value, topCurrency,
+            maxTradeUah, maxTradeCur, maxTradeFromAmount);
     }
 
     public void Clear(long userId)
@@ -221,16 +240,16 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
     private static HistoryEntry ReadEntry(SqliteDataReader r) => new(
         r.GetInt64(0),
         r.GetInt64(1),
-        r.IsDBNull(2) ? null : r.GetString(2),
+        r.GetInt64(2),
         r.IsDBNull(3) ? null : r.GetString(3),
-        r.GetString(4),
+        r.IsDBNull(4) ? null : r.GetString(4),
         r.GetString(5),
-        r.GetDecimal(6),
+        r.GetString(6),
         r.GetDecimal(7),
-        r.GetString(8),
-        r.GetDecimal(9),
+        r.GetDecimal(8),
+        r.GetString(9),
         r.GetDecimal(10),
-        r.IsDBNull(11) ? null : r.GetDecimal(11),
-        DateTime.Parse(r.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-        r.GetString(13));
+        r.GetDecimal(11),
+        r.IsDBNull(12) ? null : r.GetDecimal(12),
+        DateTime.Parse(r.GetString(13), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
 }

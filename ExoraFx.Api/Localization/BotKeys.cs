@@ -57,8 +57,9 @@ public static class BotKeys
     public const string KbClearHistory = "kb.clear_history";
     public const string KbShowHistory = "kb.show_history";
     public const string KbHistoryStats = "kb.history_stats";
-    public const string KbConvertMark = "kb.convert_mark";
-    public const string KbConvertUnmark = "kb.convert_unmark";
+    public const string KbConvertCommit = "kb.convert_commit";
+    public const string KbConvertUndo = "kb.convert_undo";
+    public const string KbHistoryDelete = "kb.history_delete";
     public const string KbConvertTune = "kb.convert_tune";
     public const string KbConvertCollapse = "kb.convert_collapse";
     public const string KbStatsToday = "kb.stats_today";
@@ -114,11 +115,14 @@ public static class BotKeys
     public const string HistoryUserUnknown = "history.user_unknown";
 
     public const string HistoryStatsHeader = "history.stats_header";
-    public const string HistoryStatsCounts = "history.stats_counts";
+    public const string HistoryStatsCount = "history.stats_count";
     public const string HistoryStatsPeriod = "history.stats_period";
-    public const string HistoryStatsVolumeTitle = "history.stats_volume_title";
-    public const string HistoryStatsVolumeRow = "history.stats_volume_row";
-    public const string HistoryStatsUahTitle = "history.stats_uah_title";
+    public const string HistoryStatsBoughtTitle = "history.stats_bought_title";
+    public const string HistoryStatsBoughtTitleWithSum = "history.stats_bought_title_sum";
+    public const string HistoryStatsSoldTitle = "history.stats_sold_title";
+    public const string HistoryStatsSoldTitleWithSum = "history.stats_sold_title_sum";
+    public const string HistoryStatsTurnoverRow = "history.stats_turnover_row";
+    public const string HistoryStatsTurnoverRowCross = "history.stats_turnover_row_cross";
     public const string HistoryStatsProfit = "history.stats_profit";
     public const string HistoryStatsAvgMargin = "history.stats_avg_margin";
     public const string HistoryStatsTopBank = "history.stats_top_bank";
@@ -127,10 +131,16 @@ public static class BotKeys
     public const string HistoryStatsEmpty = "history.stats_empty";
     public const string HistoryStatsPeriodLabel = "history.stats_period_label";
 
-    public const string CbMarked = "cb.marked";
-    public const string CbUnmarked = "cb.unmarked";
+    public const string CbCommitted = "cb.committed";
+    public const string CbRecalcFailed = "cb.recalc_failed";
+    public const string CbCommitFailed = "cb.commit_failed";
+    public const string CbHistoryOff = "cb.history_off";
+    public const string CbAlreadyUndone = "cb.already_undone";
+    public const string CbUndone = "cb.undone";
+    public const string CbEntryDeleted = "cb.entry_deleted";
+    public const string CbEntryGone = "cb.entry_gone";
+    public const string ConvertCommittedNotice = "convert.committed_notice";
+    public const string ConvertUndoneNotice = "convert.undone_notice";
 
-    public const string CbDoneOn = "cb.done_on";
-    public const string CbDoneOff = "cb.done_off";
     public const string CbNotFound = "cb.not_found";
 }
