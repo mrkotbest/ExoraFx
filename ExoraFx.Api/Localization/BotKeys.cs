@@ -130,6 +130,9 @@ public static class BotKeys
     public const string HistoryStatsPeriodLabel = "history.stats_period_label";
 
     public const string CbCommitted = "cb.committed";
+    public const string CbRecalcFailed = "cb.recalc_failed";
+    public const string CbCommitFailed = "cb.commit_failed";
+    public const string CbHistoryOff = "cb.history_off";
     public const string ConvertCommittedNotice = "convert.committed_notice";
 
     public const string CbNotFound = "cb.not_found";

@@ -15,7 +15,7 @@ public sealed class BotKeyboards(IBotLocalizer localizer, ILanguageValidator lan
     private static readonly decimal[] MarginPresets = [3m, 5m, 7m, 10m];
     private static readonly decimal[] AmountPresets = [50m, 100m, 500m, 1000m];
 
-    public InlineKeyboardMarkup? Convert(ConvertResult result, ConversionDirection direction, string? lang, bool expanded)
+    public InlineKeyboardMarkup? Convert(ConvertResult result, ConversionDirection direction, string? lang, bool expanded, bool showCommit = true)
     {
         if (direction == ConversionDirection.Cross)
             return null;
@@ -25,19 +25,19 @@ public sealed class BotKeyboards(IBotLocalizer localizer, ILanguageValidator lan
         var amount = direction == ConversionDirection.Forward ? result.FromAmount : result.ToAmount;
         var amountStr = amount.ToString("0.##", CultureInfo.InvariantCulture);
         var marginStr = result.MarginPercent.ToString("0.##", CultureInfo.InvariantCulture);
-        var mode = expanded ? 'e' : 'c';
 
         if (!expanded)
         {
-            var actionRow = new List<InlineKeyboardButton>(2)
+            var actionRow = new List<InlineKeyboardButton>(2);
+            if (showCommit)
             {
-                InlineKeyboardButton.WithCallbackData(
+                actionRow.Add(InlineKeyboardButton.WithCallbackData(
                     localizer.Get(BotKeys.KbConvertCommit, lang),
-                    $"cmt|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}|{mode}"),
-                InlineKeyboardButton.WithCallbackData(
-                    localizer.Get(BotKeys.KbConvertTune, lang),
-                    $"cv|e|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}"),
-            };
+                    $"cmt|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}"));
+            }
+            actionRow.Add(InlineKeyboardButton.WithCallbackData(
+                localizer.Get(BotKeys.KbConvertTune, lang),
+                $"cv|e|{dir}|{foreign}|{amountStr}|{result.Bank}|{marginStr}"));
             return new InlineKeyboardMarkup([actionRow.ToArray()]);
         }
 
@@ -286,7 +286,7 @@ public abstract record CallbackData
     public sealed record ConvertBank(char Direction, string Foreign, decimal Amount, string CurrentBank, decimal CurrentMargin, string NewBank) : CallbackData;
     public sealed record ConvertMargin(char Direction, string Foreign, decimal Amount, string Bank, decimal CurrentMargin, string NewMarginToken) : CallbackData;
     public sealed record ConvertView(bool Expanded, char Direction, string Foreign, decimal Amount, string Bank, decimal Margin) : CallbackData;
-    public sealed record ConvertCommit(char Direction, string Foreign, decimal Amount, string Bank, decimal Margin, bool Expanded) : CallbackData;
+    public sealed record ConvertCommit(char Direction, string Foreign, decimal Amount, string Bank, decimal Margin) : CallbackData;
     public sealed record RatesRefresh : CallbackData;
     public sealed record SettingsOpen(string Field) : CallbackData;
     public sealed record SettingsApply(string Field, string Value) : CallbackData;
@@ -333,10 +333,9 @@ public abstract record CallbackData
                 when (modeStr == "e" || modeStr == "c")
                     && TryDecimal(amount, out var a) && TryDecimal(margin, out var m)
                 => new ConvertView(modeStr == "e", dir, foreign, a, bank, m),
-            ["cmt", [var dir], var foreign, var amount, var bank, var margin, var modeStr]
+            ["cmt", [var dir], var foreign, var amount, var bank, var margin]
                 when TryDecimal(amount, out var a) && TryDecimal(margin, out var m)
-                    && (modeStr == "e" || modeStr == "c")
-                => new ConvertCommit(dir, foreign, a, bank, m, modeStr == "e"),
+                => new ConvertCommit(dir, foreign, a, bank, m),
             _ => new Unknown(raw),
         };
     }

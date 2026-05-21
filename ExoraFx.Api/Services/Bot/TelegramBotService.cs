@@ -199,19 +199,19 @@ public sealed class TelegramBotService(
             return (renderer.FormatHistoryStats(stats, StatsPeriod.All, lang), statsKb);
         }
 
-        return RunCalculation(input.Trim(), userId, from, lang, keyboard);
+        return RunCalculation(input.Trim(), userId, lang, keyboard);
     }
 
-    private (string Text, ReplyMarkup? Keyboard) RunCalculation(string text, long? userId, User? from, string? lang, ReplyMarkup fallback)
+    private (string Text, ReplyMarkup? Keyboard) RunCalculation(string text, long? userId, string? lang, ReplyMarkup fallback)
     {
-        _ = from;
         var outcome = parser.ParseCalculation(text, userId);
         if (outcome is ParseOutcome.Success s)
         {
             var showHint = defaults.ShowBestHint(userId);
             var result = MaybeUseBestBank(s.Result, s.Direction, s.BankExplicit, showHint);
+            var commitEnabled = userId is { } uid && defaults.HistoryEnabled(uid);
 
-            ReplyMarkup? markup = keyboards.Convert(result, s.Direction, lang, expanded: false);
+            ReplyMarkup? markup = keyboards.Convert(result, s.Direction, lang, expanded: false, showCommit: commitEnabled);
             return (renderer.FormatConvert(result, s.MarginOverridden, lang, showHint), markup ?? fallback);
         }
 
@@ -505,6 +505,12 @@ public sealed class TelegramBotService(
 
     private async Task CommitConvertCallback(CallbackQuery cq, long userId, string? lang, CallbackData.ConvertCommit cmt, CancellationToken ct)
     {
+        if (!defaults.HistoryEnabled(userId))
+        {
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbHistoryOff, lang), showAlert: true, cancellationToken: ct);
+            return;
+        }
+
         var dir = cmt.Direction == 'r' ? ConversionDirection.Reverse : ConversionDirection.Forward;
         var result = dir == ConversionDirection.Reverse
             ? conversion.ConvertReverse(cmt.Foreign, cmt.Amount, cmt.Bank, cmt.Margin)
@@ -512,13 +518,7 @@ public sealed class TelegramBotService(
 
         if (result is null || cq.Message is not { } msg)
         {
-            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbNotFound, lang), showAlert: true, cancellationToken: ct);
-            return;
-        }
-
-        if (!defaults.HistoryEnabled(userId))
-        {
-            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbCommitted, lang), cancellationToken: ct);
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbRecalcFailed, lang), showAlert: true, cancellationToken: ct);
             return;
         }
 
@@ -531,7 +531,7 @@ public sealed class TelegramBotService(
         {
             logger.LogWarning(ex, "Failed to append history for user={User}", userId);
             botLog.LogEvent($"history append failed user={userId}: {ex.Message}");
-            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbNotFound, lang), showAlert: true, cancellationToken: ct);
+            await _bot!.AnswerCallbackQuery(cq.Id, localizer.Get(BotKeys.CbCommitFailed, lang), showAlert: true, cancellationToken: ct);
             return;
         }
 

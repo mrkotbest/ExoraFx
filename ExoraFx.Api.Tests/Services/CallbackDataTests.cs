@@ -97,13 +97,12 @@ public class CallbackDataTests
     [Fact]
     public void Parse_ConvertCommit_ExtractsAllFields()
     {
-        var parsed = Assert.IsType<CallbackData.ConvertCommit>(CallbackData.Parse("cmt|f|eur|100|monobank|7.7|c"));
+        var parsed = Assert.IsType<CallbackData.ConvertCommit>(CallbackData.Parse("cmt|f|eur|100|monobank|7.7"));
         Assert.Equal('f', parsed.Direction);
         Assert.Equal("eur", parsed.Foreign);
         Assert.Equal(100m, parsed.Amount);
         Assert.Equal("monobank", parsed.Bank);
         Assert.Equal(7.7m, parsed.Margin);
-        Assert.False(parsed.Expanded);
     }
 
     [Fact]
