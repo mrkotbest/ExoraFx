@@ -201,7 +201,7 @@ public sealed class BotMessageRenderer(
             localizer.Get(BotKeys.HistoryStatsHeader, lang),
             localizer.Get(BotKeys.HistoryStatsPeriodLabel, lang, periodLabel),
             "",
-            localizer.Get(BotKeys.HistoryStatsCounts, lang, stats.TotalCount, stats.DoneCount, stats.DraftCount),
+            localizer.Get(BotKeys.HistoryStatsCount, lang, stats.TotalCount),
         };
 
         if (stats.FirstAtUtc is { } first && stats.LastAtUtc is { } last)
@@ -236,19 +236,9 @@ public sealed class BotMessageRenderer(
 
         lines.Add("");
         lines.Add(localizer.Get(
-            BotKeys.HistoryStatsProfitDone, lang,
-            FormatProfitEurPrefix(stats.ProfitEurDone),
-            CurrencyHelper.FormatAmount(stats.ProfitUahDone, 2)));
-
-        lines.Add(localizer.Get(
-            BotKeys.HistoryStatsProfitDraft, lang,
-            FormatProfitEurPrefix(stats.ProfitEurDraft),
-            CurrencyHelper.FormatAmount(stats.ProfitUahDraft, 2)));
-
-        lines.Add(localizer.Get(
-            BotKeys.HistoryStatsProfitTotal, lang,
-            FormatProfitEurPrefix(stats.ProfitEurTotal),
-            CurrencyHelper.FormatAmount(stats.ProfitUahTotal, 2)));
+            BotKeys.HistoryStatsProfit, lang,
+            FormatProfitEurPrefix(stats.ProfitEur),
+            CurrencyHelper.FormatAmount(stats.ProfitUah, 2)));
 
         lines.Add(localizer.Get(BotKeys.HistoryStatsAvgMargin, lang, CurrencyHelper.FormatAmount(stats.AverageMarginPercent, 2)));
 

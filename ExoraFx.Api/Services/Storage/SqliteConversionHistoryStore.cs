@@ -112,14 +112,10 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         using var connection = factory.Open();
 
         var totalCount = 0;
-        var doneCount = 0;
-        var draftCount = 0;
         DateTime? firstAt = null;
         DateTime? lastAt = null;
-        var profitUahDone = 0m;
-        var profitUahDraft = 0m;
-        var profitEurDone = 0m;
-        var profitEurDraft = 0m;
+        var profitUah = 0m;
+        var profitEur = 0m;
         decimal marginSum = 0m;
         decimal maxTradeUah = 0m;
         string? maxTradeCur = null;
@@ -134,8 +130,8 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         {
             rows.CommandText =
                 $"""
-                SELECT from_currency, to_currency, from_amount, to_amount, profit_uah, profit_eur, margin_percent, created_at_utc, bank, state
-                FROM conversion_history WHERE {whereClause}
+                SELECT from_currency, to_currency, from_amount, to_amount, profit_uah, profit_eur, margin_percent, created_at_utc, bank
+                FROM conversion_history WHERE {whereClause} AND state = '{HistoryState.Done}'
                 """;
             foreach (var (k, v) in parameters)
                 rows.Parameters.AddWithValue(k, v);
@@ -146,26 +142,13 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
                 var toCur = r.GetString(1).ToLowerInvariant();
                 var fromAmt = r.GetDecimal(2);
                 var toAmt = r.GetDecimal(3);
-                var rowProfitUah = r.GetDecimal(4);
-                var rowProfitEur = r.IsDBNull(5) ? 0m : r.GetDecimal(5);
+                profitUah += r.GetDecimal(4);
+                profitEur += r.IsDBNull(5) ? 0m : r.GetDecimal(5);
                 marginSum += r.GetDecimal(6);
                 var createdAt = DateTime.Parse(r.GetString(7), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
                 var bank = r.GetString(8);
-                var state = r.GetString(9);
 
                 totalCount++;
-                if (state == HistoryState.Done)
-                {
-                    doneCount++;
-                    profitUahDone += rowProfitUah;
-                    profitEurDone += rowProfitEur;
-                }
-                else
-                {
-                    draftCount++;
-                    profitUahDraft += rowProfitUah;
-                    profitEurDraft += rowProfitEur;
-                }
 
                 if (firstAt is null || createdAt < firstAt) firstAt = createdAt;
                 if (lastAt is null || createdAt > lastAt) lastAt = createdAt;
@@ -208,10 +191,8 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
 
         if (totalCount == 0)
             return new HistoryStats(
-                0, 0, 0, null, null, Materialize(bought), Materialize(sold),
-                0m, 0m, 0m,
-                0m, 0m, 0m,
-                0m, null, 0, null, 0m, null, 0m);
+                0, null, null, Materialize(bought), Materialize(sold),
+                0m, 0m, 0m, null, 0, null, 0m, null, 0m);
 
         var topBankPair = bankCounts.OrderByDescending(kv => kv.Value).FirstOrDefault();
         var avgMargin = marginSum / totalCount;
@@ -224,10 +205,9 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
             ? null
             : uahPerCurrency.OrderByDescending(kv => kv.Value).First().Key;
         return new HistoryStats(
-            totalCount, doneCount, draftCount, firstAt, lastAt,
+            totalCount, firstAt, lastAt,
             Materialize(bought), Materialize(sold),
-            profitUahDone, profitUahDraft, profitUahDone + profitUahDraft,
-            profitEurDone, profitEurDraft, profitEurDone + profitEurDraft,
+            profitUah, profitEur,
             avgMargin, topBankPair.Key, topBankPair.Value, topCurrency,
             maxTradeUah, maxTradeCur, maxTradeFromAmount);
     }

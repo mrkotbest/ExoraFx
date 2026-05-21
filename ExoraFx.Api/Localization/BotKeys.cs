@@ -114,7 +114,7 @@ public static class BotKeys
     public const string HistoryUserUnknown = "history.user_unknown";
 
     public const string HistoryStatsHeader = "history.stats_header";
-    public const string HistoryStatsCounts = "history.stats_counts";
+    public const string HistoryStatsCount = "history.stats_count";
     public const string HistoryStatsPeriod = "history.stats_period";
     public const string HistoryStatsBoughtTitle = "history.stats_bought_title";
     public const string HistoryStatsBoughtTitleWithSum = "history.stats_bought_title_sum";
@@ -122,9 +122,7 @@ public static class BotKeys
     public const string HistoryStatsSoldTitleWithSum = "history.stats_sold_title_sum";
     public const string HistoryStatsTurnoverRow = "history.stats_turnover_row";
     public const string HistoryStatsTurnoverRowCross = "history.stats_turnover_row_cross";
-    public const string HistoryStatsProfitDone = "history.stats_profit_done";
-    public const string HistoryStatsProfitDraft = "history.stats_profit_draft";
-    public const string HistoryStatsProfitTotal = "history.stats_profit_total";
+    public const string HistoryStatsProfit = "history.stats_profit";
     public const string HistoryStatsAvgMargin = "history.stats_avg_margin";
     public const string HistoryStatsTopBank = "history.stats_top_bank";
     public const string HistoryStatsTopCurrency = "history.stats_top_currency";

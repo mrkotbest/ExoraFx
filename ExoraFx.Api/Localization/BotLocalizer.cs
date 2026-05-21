@@ -256,10 +256,10 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
             uk: "📊 *Статистика*",
             en: "📊 *Statistics*"),
 
-        [BotKeys.HistoryStatsCounts] = Trio(
-            ru: "📋 Всего операций: *{0}*\n🟢 Из них отмечено: *{1}*  ⏳ Черновиков: *{2}*",
-            uk: "📋 Усього операцій: *{0}*\n🟢 З них позначено: *{1}*  ⏳ Чернеток: *{2}*",
-            en: "📋 Total operations: *{0}*\n🟢 Marked: *{1}*  ⏳ Drafts: *{2}*"),
+        [BotKeys.HistoryStatsCount] = Trio(
+            ru: "📋 Сделок: *{0}*",
+            uk: "📋 Операцій: *{0}*",
+            en: "📋 Operations: *{0}*"),
 
         [BotKeys.HistoryStatsPeriod] = Trio(
             ru: "📅 Период: {0} — {1}",
@@ -296,20 +296,10 @@ public sealed class BotLocalizer(ILanguageValidator languageValidator) : IBotLoc
             uk: "{0} *{1} {2}* (крос)",
             en: "{0} *{1} {2}* (cross)"),
 
-        [BotKeys.HistoryStatsProfitDone] = Trio(
-            ru: "🟢 Прибыль: {0}*{1} ₴*",
-            uk: "🟢 Прибуток: {0}*{1} ₴*",
-            en: "🟢 Profit: {0}*{1} ₴*"),
-
-        [BotKeys.HistoryStatsProfitDraft] = Trio(
-            ru: "⏳ Прибыль: {0}*{1} ₴*",
-            uk: "⏳ Прибуток: {0}*{1} ₴*",
-            en: "⏳ Profit: {0}*{1} ₴*"),
-
-        [BotKeys.HistoryStatsProfitTotal] = Trio(
-            ru: "Σ Прибыль: {0}*{1} ₴*",
-            uk: "Σ Прибуток: {0}*{1} ₴*",
-            en: "Σ Profit: {0}*{1} ₴*"),
+        [BotKeys.HistoryStatsProfit] = Trio(
+            ru: "💰 Прибыль: {0}*{1} ₴*",
+            uk: "💰 Прибуток: {0}*{1} ₴*",
+            en: "💰 Profit: {0}*{1} ₴*"),
 
         [BotKeys.HistoryStatsAvgMargin] = Trio(
             ru: "📐 Средняя маржа: *{0}%*",

@@ -67,6 +67,13 @@ public class ConversionHistoryStoreTests : IDisposable
             RateAgeSec = 0,
         };
 
+    private static long AppendDone(SqliteConversionHistoryStore store, long userId, string userName, string role, ConvertResult result)
+    {
+        var id = store.Append(userId, userName, role, result);
+        store.ToggleState(userId, id);
+        return id;
+    }
+
     [Fact]
     public void Append_NewEntry_StoredAsDraftWithReturnedId()
     {
@@ -104,7 +111,7 @@ public class ConversionHistoryStoreTests : IDisposable
     }
 
     [Fact]
-    public void GetStats_AllDrafts_StillAggregates()
+    public void GetStats_AllDrafts_ResultIsEmpty()
     {
         var store = CreateStore();
         store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
@@ -112,92 +119,54 @@ public class ConversionHistoryStoreTests : IDisposable
 
         var stats = store.GetStats(1L);
 
+        Assert.Equal(0, stats.TotalCount);
+        Assert.Empty(stats.BoughtByCurrency);
+        Assert.Empty(stats.SoldByCurrency);
+        Assert.Equal(0m, stats.ProfitUah);
+        Assert.Equal(0m, stats.ProfitEur);
+    }
+
+    [Fact]
+    public void GetStats_OnlyDoneCounted()
+    {
+        var store = CreateStore();
+        AppendDone(store, 1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, profitEur: 7.5m));
+        AppendDone(store, 1L, "@op", "user", Forward("usd", 50m, 2000m, 150m));
+        store.Append(1L, "@op", "user", Forward("eur", 999m, 39960m, 3000m));
+
+        var stats = store.GetStats(1L);
+
         Assert.Equal(2, stats.TotalCount);
-        Assert.Equal(0, stats.DoneCount);
-        Assert.Equal(2, stats.DraftCount);
         Assert.Equal(100m, stats.SoldByCurrency["eur"].Foreign);
         Assert.Equal(4000m, stats.SoldByCurrency["eur"].Uah);
         Assert.Equal(50m, stats.SoldByCurrency["usd"].Foreign);
         Assert.Equal(2000m, stats.SoldByCurrency["usd"].Uah);
         Assert.Empty(stats.BoughtByCurrency);
-        Assert.Equal(0m, stats.ProfitUahDone);
-        Assert.Equal(450m, stats.ProfitUahDraft);
-        Assert.Equal(450m, stats.ProfitUahTotal);
-    }
-
-    [Fact]
-    public void GetStats_SplitsProfitByState()
-    {
-        var store = CreateStore();
-        var idEur = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, profitEur: 7.5m));
-        var idUsd = store.Append(1L, "@op", "user", Forward("usd", 50m, 2000m, 150m));
-        store.Append(1L, "@op", "user", Forward("eur", 999m, 39960m, 3000m));
-
-        store.ToggleState(1L, idEur);
-        store.ToggleState(1L, idUsd);
-
-        var stats = store.GetStats(1L);
-
-        Assert.Equal(3, stats.TotalCount);
-        Assert.Equal(2, stats.DoneCount);
-        Assert.Equal(1, stats.DraftCount);
-        Assert.Equal(1099m, stats.SoldByCurrency["eur"].Foreign);
-        Assert.Equal(43960m, stats.SoldByCurrency["eur"].Uah);
-        Assert.Equal(50m, stats.SoldByCurrency["usd"].Foreign);
-        Assert.Equal(2000m, stats.SoldByCurrency["usd"].Uah);
-        Assert.Empty(stats.BoughtByCurrency);
-        Assert.Equal(450m, stats.ProfitUahDone);
-        Assert.Equal(3000m, stats.ProfitUahDraft);
-        Assert.Equal(3450m, stats.ProfitUahTotal);
-        Assert.Equal(7.5m, stats.ProfitEurDone);
-        Assert.Equal(0m, stats.ProfitEurDraft);
-        Assert.Equal(7.5m, stats.ProfitEurTotal);
+        Assert.Equal(450m, stats.ProfitUah);
+        Assert.Equal(7.5m, stats.ProfitEur);
         Assert.Equal("monobank", stats.TopBank);
-        Assert.Equal(3, stats.TopBankCount);
+        Assert.Equal(2, stats.TopBankCount);
     }
 
     [Fact]
-    public void GetStats_AllDone_DraftBucketIsZero()
-    {
-        var store = CreateStore();
-        var id1 = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, profitEur: 7.5m));
-        var id2 = store.Append(1L, "@op", "user", Forward("usd", 50m, 2000m, 150m));
-        store.ToggleState(1L, id1);
-        store.ToggleState(1L, id2);
-
-        var stats = store.GetStats(1L);
-
-        Assert.Equal(450m, stats.ProfitUahDone);
-        Assert.Equal(0m, stats.ProfitUahDraft);
-        Assert.Equal(450m, stats.ProfitUahTotal);
-        Assert.Equal(7.5m, stats.ProfitEurDone);
-        Assert.Equal(0m, stats.ProfitEurDraft);
-        Assert.Equal(7.5m, stats.ProfitEurTotal);
-    }
-
-    [Fact]
-    public void GetStats_ToggleMovesProfitBetweenBuckets()
+    public void GetStats_Toggle_AddsEntryToStats()
     {
         var store = CreateStore();
         var id = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, profitEur: 7.5m));
 
         var before = store.GetStats(1L);
-        Assert.Equal(0m, before.ProfitUahDone);
-        Assert.Equal(300m, before.ProfitUahDraft);
-        Assert.Equal(300m, before.ProfitUahTotal);
-        Assert.Equal(0m, before.ProfitEurDone);
-        Assert.Equal(7.5m, before.ProfitEurDraft);
-        Assert.Equal(7.5m, before.ProfitEurTotal);
+        Assert.Equal(0, before.TotalCount);
+        Assert.Equal(0m, before.ProfitUah);
+        Assert.Empty(before.SoldByCurrency);
 
         store.ToggleState(1L, id);
         var after = store.GetStats(1L);
 
-        Assert.Equal(300m, after.ProfitUahDone);
-        Assert.Equal(0m, after.ProfitUahDraft);
-        Assert.Equal(300m, after.ProfitUahTotal);
-        Assert.Equal(7.5m, after.ProfitEurDone);
-        Assert.Equal(0m, after.ProfitEurDraft);
-        Assert.Equal(7.5m, after.ProfitEurTotal);
+        Assert.Equal(1, after.TotalCount);
+        Assert.Equal(300m, after.ProfitUah);
+        Assert.Equal(7.5m, after.ProfitEur);
+        Assert.Equal(100m, after.SoldByCurrency["eur"].Foreign);
+        Assert.Equal(4000m, after.SoldByCurrency["eur"].Uah);
     }
 
     [Fact]
@@ -208,19 +177,15 @@ public class ConversionHistoryStoreTests : IDisposable
         var stats = store.GetStats(1L);
 
         Assert.Equal(0, stats.TotalCount);
-        Assert.Equal(0m, stats.ProfitUahDone);
-        Assert.Equal(0m, stats.ProfitUahDraft);
-        Assert.Equal(0m, stats.ProfitUahTotal);
-        Assert.Equal(0m, stats.ProfitEurDone);
-        Assert.Equal(0m, stats.ProfitEurDraft);
-        Assert.Equal(0m, stats.ProfitEurTotal);
+        Assert.Equal(0m, stats.ProfitUah);
+        Assert.Equal(0m, stats.ProfitEur);
     }
 
     [Fact]
     public void GetStats_ReverseTrade_TracksAsBought()
     {
         var store = CreateStore();
-        store.Append(1L, "@op", "user", Reverse("eur", 5000m, 121.5m, 350m));
+        AppendDone(store, 1L, "@op", "user", Reverse("eur", 5000m, 121.5m, 350m));
 
         var stats = store.GetStats(1L);
 
@@ -233,9 +198,9 @@ public class ConversionHistoryStoreTests : IDisposable
     public void GetStats_TopBank_PicksMostFrequent()
     {
         var store = CreateStore();
-        store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, bank: "privatbank"));
-        store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, bank: "monobank"));
-        store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, bank: "monobank"));
+        AppendDone(store, 1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, bank: "privatbank"));
+        AppendDone(store, 1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, bank: "monobank"));
+        AppendDone(store, 1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, bank: "monobank"));
 
         var stats = store.GetStats(1L);
 
@@ -268,7 +233,7 @@ public class ConversionHistoryStoreTests : IDisposable
     public void GetStats_FuturePeriodFilter_ReturnsZero()
     {
         var store = CreateStore();
-        store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
+        AppendDone(store, 1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
 
         var stats = store.GetStats(1L, DateTime.UtcNow.AddDays(1), null);
         Assert.Equal(0, stats.TotalCount);
@@ -278,7 +243,7 @@ public class ConversionHistoryStoreTests : IDisposable
     public void GetStats_LongUserId_RoundTripsCorrectly()
     {
         var store = CreateStore();
-        store.Append(long.MaxValue, "@maxuser", "admin", Forward("eur", 100m, 4000m, 300m));
+        AppendDone(store, long.MaxValue, "@maxuser", "admin", Forward("eur", 100m, 4000m, 300m));
 
         var stats = store.GetStats(long.MaxValue);
         Assert.Equal(1, stats.TotalCount);
@@ -288,8 +253,8 @@ public class ConversionHistoryStoreTests : IDisposable
     public void GetStats_PerUserIsolation_NoLeakBetweenUsers()
     {
         var store = CreateStore();
-        store.Append(1L, "@a", "user", Forward("eur", 100m, 4000m, 300m));
-        store.Append(2L, "@b", "user", Forward("usd", 200m, 8000m, 500m));
+        AppendDone(store, 1L, "@a", "user", Forward("eur", 100m, 4000m, 300m));
+        AppendDone(store, 2L, "@b", "user", Forward("usd", 200m, 8000m, 500m));
 
         var s1 = store.GetStats(1L);
         var s2 = store.GetStats(2L);
@@ -305,7 +270,7 @@ public class ConversionHistoryStoreTests : IDisposable
     {
         var store = CreateStore();
         var now = DateTime.UtcNow;
-        store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
+        AppendDone(store, 1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
 
         var insideOpen = store.GetStats(1L, sinceUtc: now.AddSeconds(-5), untilUtc: null);
         Assert.Equal(1, insideOpen.TotalCount);
@@ -373,9 +338,9 @@ public class ConversionHistoryStoreTests : IDisposable
     public void GetStats_TopCurrencyAndMaxTrade()
     {
         var store = CreateStore();
-        store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
-        store.Append(1L, "@op", "user", Forward("usd", 250m, 10000m, 800m));
-        store.Append(1L, "@op", "user", Forward("eur", 50m, 2000m, 150m));
+        AppendDone(store, 1L, "@op", "user", Forward("eur", 100m, 4000m, 300m));
+        AppendDone(store, 1L, "@op", "user", Forward("usd", 250m, 10000m, 800m));
+        AppendDone(store, 1L, "@op", "user", Forward("eur", 50m, 2000m, 150m));
 
         var stats = store.GetStats(1L);
 
@@ -389,8 +354,8 @@ public class ConversionHistoryStoreTests : IDisposable
     public void GetStats_BoughtVsSold_TracksDirection()
     {
         var store = CreateStore();
-        store.Append(1L, "@op", "user", Reverse("eur", 4000m, 100m, 308m));
-        store.Append(1L, "@op", "user", Forward("usd", 200m, 8000m, 616m));
+        AppendDone(store, 1L, "@op", "user", Reverse("eur", 4000m, 100m, 308m));
+        AppendDone(store, 1L, "@op", "user", Forward("usd", 200m, 8000m, 616m));
 
         var stats = store.GetStats(1L);
 
@@ -423,7 +388,7 @@ public class ConversionHistoryStoreTests : IDisposable
             CalculatedAt = DateTime.UtcNow.ToString("o"),
             RateAgeSec = 0,
         };
-        store.Append(1L, "@op", "user", cross);
+        AppendDone(store, 1L, "@op", "user", cross);
 
         var stats = store.GetStats(1L);
 
@@ -437,9 +402,9 @@ public class ConversionHistoryStoreTests : IDisposable
     public void GetStats_TopCurrency_PicksLargestByUahSum()
     {
         var store = CreateStore();
-        store.Append(1L, "@op", "user", Reverse("pln", 5000m, 500m, 385m));
-        store.Append(1L, "@op", "user", Reverse("eur", 4000m, 100m, 308m));
-        store.Append(1L, "@op", "user", Reverse("usd", 8000m, 200m, 616m));
+        AppendDone(store, 1L, "@op", "user", Reverse("pln", 5000m, 500m, 385m));
+        AppendDone(store, 1L, "@op", "user", Reverse("eur", 4000m, 100m, 308m));
+        AppendDone(store, 1L, "@op", "user", Reverse("usd", 8000m, 200m, 616m));
 
         var stats = store.GetStats(1L);
 
