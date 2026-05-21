@@ -117,8 +117,10 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         DateTime? firstAt = null;
         DateTime? lastAt = null;
         var paidUah = 0m;
-        var profitUah = 0m;
-        var profitEur = 0m;
+        var profitUahDone = 0m;
+        var profitUahDraft = 0m;
+        var profitEurDone = 0m;
+        var profitEurDraft = 0m;
         decimal marginSum = 0m;
         decimal maxTradeUah = 0m;
         string? maxTradeCur = null;
@@ -144,17 +146,26 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
                 var toCur = r.GetString(1).ToLowerInvariant();
                 var fromAmt = r.GetDecimal(2);
                 var toAmt = r.GetDecimal(3);
-                profitUah += r.GetDecimal(4);
-                if (!r.IsDBNull(5))
-                    profitEur += r.GetDecimal(5);
+                var rowProfitUah = r.GetDecimal(4);
+                var rowProfitEur = r.IsDBNull(5) ? 0m : r.GetDecimal(5);
                 marginSum += r.GetDecimal(6);
                 var createdAt = DateTime.Parse(r.GetString(7), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
                 var bank = r.GetString(8);
                 var state = r.GetString(9);
 
                 totalCount++;
-                if (state == HistoryState.Done) doneCount++;
-                else draftCount++;
+                if (state == HistoryState.Done)
+                {
+                    doneCount++;
+                    profitUahDone += rowProfitUah;
+                    profitEurDone += rowProfitEur;
+                }
+                else
+                {
+                    draftCount++;
+                    profitUahDraft += rowProfitUah;
+                    profitEurDraft += rowProfitEur;
+                }
 
                 if (firstAt is null || createdAt < firstAt) firstAt = createdAt;
                 if (lastAt is null || createdAt > lastAt) lastAt = createdAt;
@@ -182,14 +193,21 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         }
 
         if (totalCount == 0)
-            return new HistoryStats(0, 0, 0, null, null, received, 0m, 0m, 0m, 0m, null, 0, null, 0m, null, 0m);
+            return new HistoryStats(
+                0, 0, 0, null, null, received, 0m,
+                0m, 0m, 0m,
+                0m, 0m, 0m,
+                0m, null, 0, null, 0m, null, 0m);
 
         var topBankPair = bankCounts.OrderByDescending(kv => kv.Value).FirstOrDefault();
         var avgMargin = marginSum / totalCount;
         var topCurrency = received.Count == 0 ? null : received.OrderByDescending(kv => kv.Value).First().Key;
         return new HistoryStats(
-            totalCount, doneCount, draftCount, firstAt, lastAt, received, paidUah, profitUah, profitEur,
-            avgMargin, topBankPair.Key, topBankPair.Value, topCurrency, maxTradeUah, maxTradeCur, maxTradeFromAmount);
+            totalCount, doneCount, draftCount, firstAt, lastAt, received, paidUah,
+            profitUahDone, profitUahDraft, profitUahDone + profitUahDraft,
+            profitEurDone, profitEurDraft, profitEurDone + profitEurDraft,
+            avgMargin, topBankPair.Key, topBankPair.Value, topCurrency,
+            maxTradeUah, maxTradeCur, maxTradeFromAmount);
     }
 
     public void Clear(long userId)

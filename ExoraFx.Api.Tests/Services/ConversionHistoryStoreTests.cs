@@ -117,12 +117,14 @@ public class ConversionHistoryStoreTests : IDisposable
         Assert.Equal(2, stats.DraftCount);
         Assert.Equal(100m, stats.ReceivedByCurrency["eur"]);
         Assert.Equal(50m, stats.ReceivedByCurrency["usd"]);
-        Assert.Equal(450m, stats.ProfitUah);
+        Assert.Equal(0m, stats.ProfitUahDone);
+        Assert.Equal(450m, stats.ProfitUahDraft);
+        Assert.Equal(450m, stats.ProfitUahTotal);
         Assert.Equal(6000m, stats.PaidUah);
     }
 
     [Fact]
-    public void GetStats_AggregatesAllRows_RegardlessOfState()
+    public void GetStats_SplitsProfitByState()
     {
         var store = CreateStore();
         var idEur = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, profitEur: 7.5m));
@@ -140,10 +142,74 @@ public class ConversionHistoryStoreTests : IDisposable
         Assert.Equal(1099m, stats.ReceivedByCurrency["eur"]);
         Assert.Equal(50m, stats.ReceivedByCurrency["usd"]);
         Assert.Equal(45960m, stats.PaidUah);
-        Assert.Equal(3450m, stats.ProfitUah);
-        Assert.Equal(7.5m, stats.ProfitEur);
+        Assert.Equal(450m, stats.ProfitUahDone);
+        Assert.Equal(3000m, stats.ProfitUahDraft);
+        Assert.Equal(3450m, stats.ProfitUahTotal);
+        Assert.Equal(7.5m, stats.ProfitEurDone);
+        Assert.Equal(0m, stats.ProfitEurDraft);
+        Assert.Equal(7.5m, stats.ProfitEurTotal);
         Assert.Equal("monobank", stats.TopBank);
         Assert.Equal(3, stats.TopBankCount);
+    }
+
+    [Fact]
+    public void GetStats_AllDone_DraftBucketIsZero()
+    {
+        var store = CreateStore();
+        var id1 = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, profitEur: 7.5m));
+        var id2 = store.Append(1L, "@op", "user", Forward("usd", 50m, 2000m, 150m));
+        store.ToggleState(1L, id1);
+        store.ToggleState(1L, id2);
+
+        var stats = store.GetStats(1L);
+
+        Assert.Equal(450m, stats.ProfitUahDone);
+        Assert.Equal(0m, stats.ProfitUahDraft);
+        Assert.Equal(450m, stats.ProfitUahTotal);
+        Assert.Equal(7.5m, stats.ProfitEurDone);
+        Assert.Equal(0m, stats.ProfitEurDraft);
+        Assert.Equal(7.5m, stats.ProfitEurTotal);
+    }
+
+    [Fact]
+    public void GetStats_ToggleMovesProfitBetweenBuckets()
+    {
+        var store = CreateStore();
+        var id = store.Append(1L, "@op", "user", Forward("eur", 100m, 4000m, 300m, profitEur: 7.5m));
+
+        var before = store.GetStats(1L);
+        Assert.Equal(0m, before.ProfitUahDone);
+        Assert.Equal(300m, before.ProfitUahDraft);
+        Assert.Equal(300m, before.ProfitUahTotal);
+        Assert.Equal(0m, before.ProfitEurDone);
+        Assert.Equal(7.5m, before.ProfitEurDraft);
+        Assert.Equal(7.5m, before.ProfitEurTotal);
+
+        store.ToggleState(1L, id);
+        var after = store.GetStats(1L);
+
+        Assert.Equal(300m, after.ProfitUahDone);
+        Assert.Equal(0m, after.ProfitUahDraft);
+        Assert.Equal(300m, after.ProfitUahTotal);
+        Assert.Equal(7.5m, after.ProfitEurDone);
+        Assert.Equal(0m, after.ProfitEurDraft);
+        Assert.Equal(7.5m, after.ProfitEurTotal);
+    }
+
+    [Fact]
+    public void GetStats_EmptyResult_AllProfitFieldsZero()
+    {
+        var store = CreateStore();
+
+        var stats = store.GetStats(1L);
+
+        Assert.Equal(0, stats.TotalCount);
+        Assert.Equal(0m, stats.ProfitUahDone);
+        Assert.Equal(0m, stats.ProfitUahDraft);
+        Assert.Equal(0m, stats.ProfitUahTotal);
+        Assert.Equal(0m, stats.ProfitEurDone);
+        Assert.Equal(0m, stats.ProfitEurDraft);
+        Assert.Equal(0m, stats.ProfitEurTotal);
     }
 
     [Fact]

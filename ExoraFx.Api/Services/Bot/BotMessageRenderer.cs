@@ -230,10 +230,20 @@ public sealed class BotMessageRenderer(
         lines.Add("");
         lines.Add(localizer.Get(BotKeys.HistoryStatsUahTitle, lang, CurrencyHelper.FormatAmount(stats.PaidUah, 2)));
 
-        var profitEurTail = stats.ProfitEur > 0
-            ? $" · *{CurrencyHelper.FormatAmount(stats.ProfitEur, 2)} €*"
-            : "";
-        lines.Add(localizer.Get(BotKeys.HistoryStatsProfit, lang, CurrencyHelper.FormatAmount(stats.ProfitUah, 2), profitEurTail));
+        lines.Add(localizer.Get(
+            BotKeys.HistoryStatsProfitDone, lang,
+            CurrencyHelper.FormatAmount(stats.ProfitUahDone, 2),
+            stats.ProfitEurDone > 0 ? $" · *{CurrencyHelper.FormatAmount(stats.ProfitEurDone, 2)} €*" : ""));
+
+        lines.Add(localizer.Get(
+            BotKeys.HistoryStatsProfitDraft, lang,
+            CurrencyHelper.FormatAmount(stats.ProfitUahDraft, 2),
+            stats.ProfitEurDraft > 0 ? $" · *{CurrencyHelper.FormatAmount(stats.ProfitEurDraft, 2)} €*" : ""));
+
+        lines.Add(localizer.Get(
+            BotKeys.HistoryStatsProfitTotal, lang,
+            CurrencyHelper.FormatAmount(stats.ProfitUahTotal, 2),
+            stats.ProfitEurTotal > 0 ? $" · *{CurrencyHelper.FormatAmount(stats.ProfitEurTotal, 2)} €*" : ""));
 
         lines.Add(localizer.Get(BotKeys.HistoryStatsAvgMargin, lang, CurrencyHelper.FormatAmount(stats.AverageMarginPercent, 2)));
 
