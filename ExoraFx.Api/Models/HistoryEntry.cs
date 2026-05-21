@@ -13,14 +13,7 @@ public sealed record HistoryEntry(
     decimal MarginPercent,
     decimal ProfitUah,
     decimal? ProfitEur,
-    DateTime CreatedAtUtc,
-    string State);
-
-public static class HistoryState
-{
-    public const string Draft = "draft";
-    public const string Done = "done";
-}
+    DateTime CreatedAtUtc);
 
 public sealed record CurrencyTurnover(decimal Foreign, decimal Uah);
 

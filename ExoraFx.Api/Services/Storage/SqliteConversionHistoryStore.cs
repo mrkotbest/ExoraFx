@@ -15,9 +15,9 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         command.CommandText =
             """
             INSERT INTO conversion_history
-                (user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc, state)
+                (user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc)
             VALUES
-                ($id, $name, $role, $from, $to, $fromA, $toA, $bank, $margin, $profitUah, $profitEur, $created, $state);
+                ($id, $name, $role, $from, $to, $fromA, $toA, $bank, $margin, $profitUah, $profitEur, $created);
             SELECT last_insert_rowid();
             """;
         command.Parameters.AddWithValue("$id", userId);
@@ -32,7 +32,6 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         command.Parameters.AddWithValue("$profitUah", (double)result.ProfitUah);
         command.Parameters.AddWithValue("$profitEur", result.ProfitEur is { } eur ? (double)eur : (object)DBNull.Value);
         command.Parameters.AddWithValue("$created", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
-        command.Parameters.AddWithValue("$state", HistoryState.Draft);
         return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
@@ -45,7 +44,7 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            SELECT id, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc, state
+            SELECT id, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc
             FROM conversion_history
             WHERE user_id = $id
             ORDER BY id DESC
@@ -72,33 +71,13 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
-    public string? ToggleState(long userId, long entryId)
-    {
-        using var connection = factory.Open();
-        using var read = connection.CreateCommand();
-        read.CommandText = "SELECT state FROM conversion_history WHERE id = $eid AND user_id = $uid";
-        read.Parameters.AddWithValue("$eid", entryId);
-        read.Parameters.AddWithValue("$uid", userId);
-        if (read.ExecuteScalar() is not string current)
-            return null;
-
-        var next = current == HistoryState.Done ? HistoryState.Draft : HistoryState.Done;
-        using var update = connection.CreateCommand();
-        update.CommandText = "UPDATE conversion_history SET state = $state WHERE id = $eid AND user_id = $uid";
-        update.Parameters.AddWithValue("$state", next);
-        update.Parameters.AddWithValue("$eid", entryId);
-        update.Parameters.AddWithValue("$uid", userId);
-        update.ExecuteNonQuery();
-        return next;
-    }
-
     public HistoryEntry? GetById(long userId, long entryId)
     {
         using var connection = factory.Open();
         using var command = connection.CreateCommand();
         command.CommandText =
             """
-            SELECT id, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc, state
+            SELECT id, user_id, user_name, user_role, from_currency, to_currency, from_amount, to_amount, bank, margin_percent, profit_uah, profit_eur, created_at_utc
             FROM conversion_history WHERE id = $eid AND user_id = $uid
             """;
         command.Parameters.AddWithValue("$eid", entryId);
@@ -131,7 +110,7 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
             rows.CommandText =
                 $"""
                 SELECT from_currency, to_currency, from_amount, to_amount, profit_uah, profit_eur, margin_percent, created_at_utc, bank
-                FROM conversion_history WHERE {whereClause} AND state = '{HistoryState.Done}'
+                FROM conversion_history WHERE {whereClause}
                 """;
             foreach (var (k, v) in parameters)
                 rows.Parameters.AddWithValue(k, v);
@@ -251,6 +230,5 @@ public sealed class SqliteConversionHistoryStore(IDbConnectionFactory factory) :
         r.GetDecimal(9),
         r.GetDecimal(10),
         r.IsDBNull(11) ? null : r.GetDecimal(11),
-        DateTime.Parse(r.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-        r.GetString(13));
+        DateTime.Parse(r.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
 }

@@ -10,8 +10,6 @@ public interface IConversionHistoryStore
 
     int Count(long userId);
 
-    string? ToggleState(long userId, long entryId);
-
     HistoryEntry? GetById(long userId, long entryId);
 
     HistoryStats GetStats(long userId, DateTime? sinceUtc = null, DateTime? untilUtc = null);

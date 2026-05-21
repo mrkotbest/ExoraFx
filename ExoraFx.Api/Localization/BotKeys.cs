@@ -57,8 +57,7 @@ public static class BotKeys
     public const string KbClearHistory = "kb.clear_history";
     public const string KbShowHistory = "kb.show_history";
     public const string KbHistoryStats = "kb.history_stats";
-    public const string KbConvertMark = "kb.convert_mark";
-    public const string KbConvertUnmark = "kb.convert_unmark";
+    public const string KbConvertCommit = "kb.convert_commit";
     public const string KbConvertTune = "kb.convert_tune";
     public const string KbConvertCollapse = "kb.convert_collapse";
     public const string KbStatsToday = "kb.stats_today";
@@ -130,10 +129,8 @@ public static class BotKeys
     public const string HistoryStatsEmpty = "history.stats_empty";
     public const string HistoryStatsPeriodLabel = "history.stats_period_label";
 
-    public const string CbMarked = "cb.marked";
-    public const string CbUnmarked = "cb.unmarked";
+    public const string CbCommitted = "cb.committed";
+    public const string ConvertCommittedNotice = "convert.committed_notice";
 
-    public const string CbDoneOn = "cb.done_on";
-    public const string CbDoneOff = "cb.done_off";
     public const string CbNotFound = "cb.not_found";
 }

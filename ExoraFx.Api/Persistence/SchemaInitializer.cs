@@ -36,8 +36,7 @@ public sealed class SchemaInitializer(IDbConnectionFactory factory, ILogger<Sche
             margin_percent   REAL    NOT NULL,
             profit_uah       REAL    NOT NULL,
             profit_eur       REAL    NULL,
-            created_at_utc   TEXT    NOT NULL,
-            state            TEXT    NOT NULL DEFAULT 'draft'
+            created_at_utc   TEXT    NOT NULL
         )
         """;
 
@@ -63,7 +62,8 @@ public sealed class SchemaInitializer(IDbConnectionFactory factory, ILogger<Sche
         EnsureColumn(connection, "conversion_history", "user_name", "TEXT NULL");
         EnsureColumn(connection, "conversion_history", "user_role", "TEXT NULL");
         EnsureColumn(connection, "conversion_history", "profit_eur", "REAL NULL");
-        EnsureColumn(connection, "conversion_history", "state", "TEXT NOT NULL DEFAULT 'draft'");
+
+        DropLegacyStateColumn(connection);
 
         VerifyTableExists(connection, "user_settings");
         VerifyTableExists(connection, "conversion_history");
@@ -94,6 +94,45 @@ public sealed class SchemaInitializer(IDbConnectionFactory factory, ILogger<Sche
         using var alter = connection.CreateCommand();
         alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition}";
         alter.ExecuteNonQuery();
+    }
+
+    private void DropLegacyStateColumn(SqliteConnection connection)
+    {
+        if (!ColumnExists(connection, "conversion_history", "state"))
+            return;
+
+        using (var delete = connection.CreateCommand())
+        {
+            delete.CommandText = "DELETE FROM conversion_history WHERE state = 'draft'";
+            var removed = delete.ExecuteNonQuery();
+            if (removed > 0)
+                logger.LogInformation("Schema migration: removed {Count} legacy draft rows", removed);
+        }
+
+        try
+        {
+            using var alter = connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE conversion_history DROP COLUMN state";
+            alter.ExecuteNonQuery();
+            logger.LogInformation("Schema migration: dropped legacy state column");
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogWarning(ex, "Schema migration: failed to DROP COLUMN state. Column retained, will be ignored by queries.");
+        }
+    }
+
+    private static bool ColumnExists(SqliteConnection connection, string table, string column)
+    {
+        using var info = connection.CreateCommand();
+        info.CommandText = $"PRAGMA table_info({table})";
+        using var reader = info.ExecuteReader();
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     private static void VerifyTableExists(SqliteConnection connection, string table)
